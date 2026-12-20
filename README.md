@@ -57,3 +57,42 @@ docs/               设计文档 + 截图
 真正上线要走「搬回源码工程重新发布」。邮件当前走**队列模式**（只入队不投递），
 接上后端云函数后在邮箱配置里把通道切成「平台服务」即可真发，代码无需改动。
 
+---
+
+## 在线演示与演示账号
+
+线上演示：<https://jimeng5xingchen.github.io/invite-code-station/>
+
+演示版自带 sql.js 本地数据库（数据存在浏览器 localStorage），首次打开会自动初始化并
+以演示账号登录。常用演示账号：
+
+| 账号 | 密码 | 说明 |
+|---|---|---|
+| `linlin` | `preview` | 普通用户（可发布邀请码） |
+| `admin` | `preview` | 站点管理员（可进管理台） |
+| `qiqi` | `preview` | 普通用户 |
+
+演示数据在每个浏览器独立保存，清空站点数据即可重置。
+
+## 仓库结构
+
+```
+index.html / base.js / assets/ / vendor/   演示版（GitHub Pages 根目录）
+mock-platform.js                        演示用的平台替身（sql.js 真实 SQLite）
+dist/                                   灵光平台部署版
+src/                                    可读源码（notify.jsx / site.jsx / notify.css / pc.css / safearea.css）
+tools/                                  构建与验证脚本
+preview/                                可独立部署的演示版副本
+app-v15/                                你提供的 v15 原始导出（补丁输入）
+docs/                                   设计文档与截图
+```
+
+## 重新构建与再发布
+
+```bash
+npm install
+node tools/build.mjs        # 重新生成 dist/ 与 preview/
+```
+
+> 沙箱内 `github.com` 不可达时，用 `tools/push-api.py` 走 GitHub REST API 推送
+> （它会对比远端 tree，只上传差异文件）。
