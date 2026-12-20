@@ -1,0 +1,204 @@
+/* ==========================================================================
+ * 通知与邮箱模块 · 基础样式
+ * --------------------------------------------------------------------------
+ * Tailwind 是预编译产物，新增类名不会自动生成，因此本模块自定义的少量类
+ * 统一放在这里，统一以 nf- 前缀命名，避免与既有类冲突。
+ * ========================================================================== */
+
+/* 横向可滚动的分段控件 */
+.nf-scroll-x {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.nf-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* 定位锚点（角标用） */
+.nf-anchor {
+  position: relative;
+}
+
+/* 未读圆点 */
+.nf-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 9999px;
+  background: #065f46;
+}
+
+/* 图标角标 */
+.nf-dot-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #dc2626;
+  border: 2px solid #ffffff;
+}
+
+/* 状态标签 */
+.nf-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.nf-tag-ok {
+  background: #ecfdf5;
+  color: #065f46;
+}
+.nf-tag-danger {
+  background: #fef2f2;
+  color: #dc2626;
+}
+.nf-tag-neutral {
+  background: #f5f5f5;
+  color: #57534e;
+}
+
+/* 开关 */
+.nf-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #e7e5e4;
+  transition: background-color 0.18s ease;
+  outline: none;
+}
+.nf-switch-on {
+  background: #065f46;
+}
+.nf-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease;
+}
+.nf-switch-on .nf-switch-knob {
+  transform: translateX(18px);
+}
+
+/* 「我的」页面的用户 ID 码 */
+.nf-user-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  background: #ecfdf5;
+  color: #065f46;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 站点设置 · 邮箱白名单条目 */
+.nf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border-radius: 9999px;
+  padding: 4px 6px 4px 10px;
+  font-size: 12px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.nf-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 1;
+  color: #047857;
+  background: rgba(6, 95, 70, 0.1);
+}
+.nf-chip-remove:hover {
+  background: rgba(6, 95, 70, 0.2);
+}
+
+/* 可折叠行的箭头 */
+.nf-caret {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #a8a29e;
+  transition: transform 0.18s ease;
+}
+.nf-caret-open {
+  transform: rotate(180deg);
+}
+
+/* ---------------------------------------------------------------------------
+ * 深色模式适配（与宿主一致的 .dark 约定）
+ * ------------------------------------------------------------------------- */
+.dark .nf-dot {
+  background: #34d399;
+}
+.dark .nf-dot-badge {
+  background: #ef4444;
+  border-color: #1c1917;
+}
+.dark .nf-tag-ok {
+  background: rgba(6, 95, 70, 0.35);
+  color: #6ee7b7;
+}
+.dark .nf-tag-danger {
+  background: rgba(153, 27, 27, 0.35);
+  color: #fca5a5;
+}
+.dark .nf-tag-neutral {
+  background: rgba(68, 64, 60, 0.4);
+  color: #d6d3d1;
+}
+.dark .nf-switch {
+  background: #44403c;
+}
+.dark .nf-switch-on {
+  background: #059669;
+}
+.dark .nf-switch-knob {
+  background: #f5f5f4;
+}
+.dark .nf-caret {
+  border-top-color: #78716c;
+}
+.dark .nf-user-badge {
+  background: rgba(6, 95, 70, 0.35);
+  color: #6ee7b7;
+}
+.dark .nf-chip {
+  background: rgba(6, 95, 70, 0.35);
+  color: #6ee7b7;
+}
+.dark .nf-chip-remove {
+  background: rgba(110, 231, 183, 0.15);
+  color: #a7f3d0;
+}

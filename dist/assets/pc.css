@@ -1,0 +1,28 @@
+/* ==========================================================================
+ * 顶部应用栏（基础样式 · 移动端）
+ * --------------------------------------------------------------------------
+ * 移动端仍是底部 tabbar：左侧站点信息与搜索图标隐藏，右侧导航铺满。
+ * >= 1024px 的桌面端样式见 safearea.css。
+ * ========================================================================== */
+
+.nf-appbar-left {
+  display: none;
+}
+
+.nf-appbar-nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.nf-appbar-site {
+  max-width: 320px;
+}
+
+.nf-appbar-right {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}

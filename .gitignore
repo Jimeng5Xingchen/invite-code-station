@@ -1,7 +1,7 @@
 node_modules/
 shots/
 output/
-dist/
+
 .home/
 .archon/
 .mavis/
