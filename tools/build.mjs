@@ -1,0 +1,309 @@
+import fs from 'fs';
+import path from 'path';
+import * as esbuild from 'esbuild';
+
+const ROOT = '/workspace';
+const SRC = path.join(ROOT, 'src');
+const APP = path.join(ROOT, 'app-v15');
+const DIST = path.join(ROOT, 'dist');
+const PREVIEW = path.join(ROOT, 'preview');
+const BUNDLE = path.join(APP, 'assets', 'index-BprGvlr8.js');
+const CSS = path.join(APP, 'assets', 'index-CyUW4Okg.css');
+const log = (...a) => console.log(...a);
+
+async function buildModule() {
+  fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
+  for (const name of ['notify', 'site']) {
+    const outfile = path.join(DIST, 'assets', name + '.js');
+    await esbuild.build({
+      entryPoints: [path.join(SRC, name + '.jsx')],
+      outfile, bundle: false, format: 'esm', target: ['es2020'],
+      jsx: 'transform', jsxFactory: 'h', jsxFragment: 'Fragment',
+      legalComments: 'none', logLevel: 'warning',
+    });
+    // 源码里的模块间 import 用 .jsx 扩展名，产物里是 .js，这里做一次路径重写
+    const code = fs
+      .readFileSync(outfile, 'utf8')
+      .replace(/from\s*"\.\/([a-z]+)\.jsx"/g, 'from "./$1.js"')
+      .replace(/from\s*'\.\/([a-z]+)\.jsx'/g, "from './$1.js'");
+    fs.writeFileSync(outfile, code);
+    log('[build]', name + '.jsx ->', path.relative(ROOT, outfile));
+  }
+}
+
+/* 用花括号配对替换整个函数，避免手抄长函数体出错 */
+function replaceFunction(src, name, code) {
+  const head = 'function ' + name + '(';
+  const idx = src.indexOf(head);
+  if (idx < 0) throw new Error('function not found: ' + name);
+  // 先跳过参数列表（参数里可能有解构 {}），再定位函数体左花括号
+  let i = idx + head.length;
+  let pdepth = 1;
+  while (i < src.length && pdepth > 0) {
+    const ch = src[i];
+    if (ch === '(') pdepth++;
+    else if (ch === ')') pdepth--;
+    i++;
+  }
+  while (i < src.length && src[i] !== '{') i++;
+  const open = i;
+  let depth = 0, end = -1;
+  for (let k = open; k < src.length; k++) {
+    if (src[k] === '{') depth++;
+    else if (src[k] === '}') { depth--; if (depth === 0) { end = k + 1; break; } }
+  }
+  if (end < 0) throw new Error('unbalanced braces: ' + name);
+  return src.slice(0, idx) + code + src.slice(end);
+}
+
+export const RANGE_PATCHES = [
+  {
+    name: '24 用户管理替换为增强面板（创建/封禁/修改/删除）',
+    start: '!O&&x==="users"?',
+    end: '!O&&x==="invites"?',
+    keepEnd: true,
+    replacement:
+      '!O&&x==="users"?i.jsx(SF.AdminUsersPanel,{users:S,currentId:a.id,onChanged:()=>Ie(!1)}):null,',
+  },
+  {
+    name: '17 导航栏替换为应用栏组件',
+    start: 'i.jsx("nav",{className:"tabbar-safe-bottom fixed inset-x-0 bottom-0 z-50',
+    end: ',q.key))})})',
+    replacement:
+      'i.jsx(SF.AppBar,{tabs:Cp,active:u,onSelect:(k)=>x(k),icon:bp,' +
+      'onSearch:()=>{x("library");window.setTimeout(()=>{' +
+      'const el=document.querySelector(\'[data-testid="library-search"]\');' +
+      'if(el&&el.focus)el.focus();},80)}})',
+  },
+];
+
+export const PATCHES = [
+  {
+    name: '23 我的页面展示用户 ID 码（注册序号）',
+    find: 'i.jsx("p",{className:"truncate text-[16px] font-semibold text-neutral-900","data-testid":"profile-username",children:a.nickname||a.username})',
+    replace: 'i.jsx("p",{className:"truncate text-[16px] font-semibold text-neutral-900","data-testid":"profile-username",children:a.nickname||a.username}),i.jsx(SF.UserIdBadge,{user:a})',
+  },
+  {
+    name: '22 管理台移除刷新按钮（已有 120s 自动刷新）',
+    find: 'i.jsx(ee,{variant:"secondary",onClick:()=>void Ie(!1),disabled:ll,testId:"admin-refresh",children:re?"刷新中…":"刷新"})',
+    replace: '',
+  },
+  {
+    name: '20 管理台统计卡移入「数据概括」标签',
+    find: 'i.jsxs("div",{className:"grid grid-cols-3 gap-3",children:[i.jsx(sa,{label:"注册用户",value:(k==null?void 0:k.users)??null,testId:"admin-stats-users"}),i.jsx(sa,{label:"邀请码",value:(k==null?void 0:k.invites)??null,testId:"admin-stats-invites"}),i.jsx(sa,{label:"累计复制",value:(k==null?void 0:k.copies)??null,testId:"admin-stats-copies"})]}),',
+    replace: '',
+  },
+  {
+    name: '01 分段控件支持横向滚动',
+    find: '"inline-flex rounded-xl bg-neutral-100 p-1"',
+    replace: '"inline-flex rounded-xl bg-neutral-100 p-1"+(x==="admin-tab"?" nf-scroll-x":"")',
+  },
+  {
+    name: '02 分段按钮不压缩',
+    find: 'rounded-lg px-4 py-1.5 text-[13px] font-medium transition-colors',
+    replace: 'shrink-0 whitespace-nowrap rounded-lg px-4 py-1.5 text-[13px] font-medium transition-colors',
+  },
+  {
+    name: '03 管理台新增「数据概括」「邮件与规则」「站点设置」标签',
+    find: '{value:"notifications",label:"通知管理"}',
+    replace: '{value:"overview",label:"数据概括"},{value:"notifications",label:"通知管理"},{value:"mail",label:"邮件与规则"},{value:"site",label:"站点设置"}',
+  },
+  {
+    name: '04 管理台内容区插入数据概括/邮件/站点设置面板',
+    find: '!O&&x==="users"?',
+    replace: '!O&&x==="overview"?i.jsx(SF.AdminOverviewPanel,{}):!O&&x==="mail"?i.jsx(NF.AdminMailPanel,{}):!O&&x==="site"?i.jsx(SF.AdminSitePanel,{}):!O&&x==="users"?',
+  },
+  {
+    name: '05 通知列表合并到期提醒',
+    find: 'return!x.success||!x.data?null:x.data.map(y=>np(y))',
+    replace: 'const b=!x.success||!x.data?null:x.data.map(y=>np(y));return b?(a?b:b.concat(await NF.listExpiryNotices())):b',
+  },
+  {
+    name: '07 通知中心加载时水合已读态',
+    find: 'ge=async z=>{z?M(!0):O(!0);const fe=await ma(!1);',
+    replace: 'ge=async z=>{z?M(!0):O(!0);await NF.hydrateReadState();V(Xr());const fe=await ma(!1);',
+  },
+  {
+    name: '08 我的页面未读数走数据库',
+    find: 'ma(!1).then(M=>{if(!b||!M)return;const Y=Xr();L(M.filter(O=>!Y.has(O.id)).length)})',
+    replace: 'NF.hydrateReadState().then(()=>ma(!1)).then(M=>{if(!b||!M)return;const Y=Xr();L(M.filter(O=>!Y.has(O.id)).length)})',
+  },
+  {
+    name: '09 发布通知时触发邮件入队',
+    find: 'return x.success?{ok:!0}:{ok:!1,message:x.message||"创建通知失败，请稍后重试"}',
+    replace: 'return x.success?(NF.onNotificationUpsert({id:u,title:c,content:a.content.trim(),type:a.type,enabled:a.enabled}),{ok:!0}):{ok:!1,message:x.message||"创建通知失败，请稍后重试"}',
+  },
+  {
+    name: '10 更新通知时触发邮件入队',
+    find: 'binds:[u,c.content.trim(),c.type,c.enabled?1:0,a],timeoutMs:6e3});return x.success?{ok:!0}:{ok:!1,message:x.message||"保存失败，请稍后重试"}',
+    replace: 'binds:[u,c.content.trim(),c.type,c.enabled?1:0,a],timeoutMs:6e3});return x.success?(NF.onNotificationUpsert({id:a,title:u,content:c.content.trim(),type:c.type,enabled:c.enabled}),{ok:!0}):{ok:!1,message:x.message||"保存失败，请稍后重试"}',
+  },
+  {
+    name: '14 用户设置插入改密码与账号邮箱卡片',
+    find: 'i.jsxs("div",{className:"mt-6 rounded-2xl border border-neutral-100 bg-white p-5 shadow-sm",children:[i.jsxs("div",{className:"mb-3 flex items-center gap-3",children:[i.jsx("span",{className:"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"',
+    replace: 'i.jsx(SF.AccountSecurityCard,{user:a}),i.jsxs("div",{className:"mt-6 rounded-2xl border border-neutral-100 bg-white p-5 shadow-sm",children:[i.jsxs("div",{className:"mb-3 flex items-center gap-3",children:[i.jsx("span",{className:"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"',
+  },
+  {
+    name: '15 码库页顶部插入站点信息条',
+    find: 'i.jsxs("div",{className:"page-safe-top flex min-h-screen flex-col px-5 pb-28",children:[i.jsxs("div",{className:"mb-4 flex gap-2"',
+    replace: 'i.jsxs("div",{className:"page-safe-top flex min-h-screen flex-col px-5 pb-28",children:[i.jsx(SF.SiteBar,{}),i.jsxs("div",{className:"mb-4 flex gap-2"',
+  },
+  {
+    name: '18 码库页搜索行加标记类（PC 端隐藏，改用顶栏搜索图标）',
+    find: 'i.jsxs("div",{className:"mb-4 flex gap-2",children:[',
+    replace: 'i.jsxs("div",{className:"nf-library-search mb-4 flex gap-2",children:[',
+  },
+  {
+    name: '19 码库页监听顶栏搜索事件',
+    find: '},[L,b]);const le=()=>{T()},',
+    replace:
+      '},[L,b]);j.useEffect(()=>{const nfH=async(e)=>{const kw=e&&e.detail?e.detail:"";' +
+      'k(kw);const N=await yc(kw,R,L,b);c(N);};' +
+      'window.addEventListener("invite_station:search",nfH);' +
+      'return()=>window.removeEventListener("invite_station:search",nfH)},[]);' +
+      'const le=()=>{T()},',
+  },
+  {
+    name: '12 通知中心底部插入邮件订阅卡片',
+    find: ',z.id)})})]})}',
+    // 在根 children 数组的 ']' 之前插入，保证元素落在数组内
+    replace: ',z.id)})})' + ',i.jsx(NF.MailSubscriptionCard,{})' + ']})}',
+  },
+  {
+    name: '13 注入模块依赖',
+    find: 'const _c=document.getElementById("root")',
+    replace: 'NF.init({React:j,jsxRuntime:i,UI:{Tabs:or,Button:ee,Input:ct,Textarea:ar,Confirm:Pt,Stat:sa,Avatar:dp,Modal:bn},API:{listInvites:()=>yc("","","all")},FMT:{time:Lt},useToast:Et});SF.init({React:j,jsxRuntime:i,UI:{Tabs:or,Button:ee,Input:ct,Textarea:ar,Confirm:Pt,Stat:sa,Avatar:dp,Modal:bn},API:{login:Mf,register:Of,hashPassword:gc,setSession:hs,getUserById:vc,chooseImage:function(){return window.lingguang.chooseImage.apply(null,arguments)},uploadImage:function(){return window.lingguang.uploadImage.apply(null,arguments)}},FMT:{time:Lt},useToast:Et});const _c=document.getElementById("root")',
+  },
+];
+
+export const FN_PATCHES = [
+  {
+    name: '06 已读态读取合并数据库缓存',
+    fn: 'Xr',
+    code: 'function Xr(){const s=new Set;try{const a=window.localStorage.getItem(jc);if(a){const c=JSON.parse(a),u=Array.isArray(c)?c:[];for(const x of u)if(typeof x==="string")s.add(x)}}catch{}try{if(NF&&NF.readCacheIds)NF.readCacheIds().forEach(x=>s.add(x))}catch{}return s}',
+  },
+  {
+    name: '16 登录注册页替换为增强版认证页',
+    fn: 'pp',
+    code: 'function pp({onAuthed:a}){return i.jsx(SF.AuthScreen,{onAuthed:a})}',
+  },
+  {
+    name: '11 已读态写库',
+    fn: 'dc',
+    code: 'function dc(a){try{const c=Xr();for(const u of a)u&&c.add(u);window.localStorage.setItem(jc,JSON.stringify(Array.from(c)))}catch{}try{if(NF&&NF.markRead)NF.markRead(a)}catch{}}',
+  },
+];
+
+function applyPatches(source) {
+  let out = source;
+  for (const p of PATCHES) {
+    const n = out.split(p.find).length - 1;
+    if (n !== 1) throw new Error('anchor not unique: ' + p.name + ' (hits ' + n + ')');
+    out = out.replace(p.find, p.replace);
+    log('  OK', p.name);
+  }
+  for (const p of FN_PATCHES) {
+    out = replaceFunction(out, p.fn, p.code);
+    log('  OK', p.name);
+  }
+  for (const p of RANGE_PATCHES) {
+    const i = out.indexOf(p.start);
+    if (i < 0) throw new Error('range start not found: ' + p.name);
+    const j = out.indexOf(p.end, i);
+    if (j < 0) throw new Error('range end not found: ' + p.name);
+    // keepEnd=true：保留结束标记（它是下一个分支的前缀，不能被替换吃掉）
+    const tail = p.keepEnd ? out.slice(j) : out.slice(j + p.end.length);
+    out = out.slice(0, i) + p.replacement + tail;
+    log('  OK', p.name);
+  }
+  return 'import*as NF from "./notify.js";import*as SF from "./site.js";\n' + out;
+}
+
+function validateClasses() {
+  const available = new Set(
+    fs.readFileSync(path.join(ROOT, 'tools', 'css-classes-v15.txt'), 'utf8').split('\n'),
+  );
+  const custom = new Set([
+    ...fs.readFileSync(path.join(SRC, 'notify.css'), 'utf8').matchAll(/\.([A-Za-z0-9_-]+)/g),
+    ...fs.readFileSync(path.join(SRC, 'pc.css'), 'utf8').matchAll(/\.([A-Za-z0-9_-]+)/g),
+    ...fs.readFileSync(path.join(SRC, 'safearea.css'), 'utf8').matchAll(/\.([A-Za-z0-9_-]+)/g),
+  ].map((m) => m[1]));
+  const used = new Set();
+  for (const name of ['notify', 'site']) {
+    const js = fs.readFileSync(path.join(DIST, 'assets', name + '.js'), 'utf8');
+    for (const m of js.matchAll(/className:\s*"([^"]*)"/g)) {
+      m[1].split(/\s+/).filter(Boolean).forEach((t) => used.add(t));
+    }
+    for (const m of js.matchAll(/className:\s*`([^`]*)`/g)) {
+      m[1].replace(/\$\{[^}]*\}/g, ' ').split(/\s+/).filter(Boolean).forEach((t) => used.add(t));
+    }
+  }
+  const unknown = [...used].filter(
+    (t) => !available.has(t) && !custom.has(t) && !t.includes('$'+'{') && !t.endsWith('-'),
+  );
+  if (unknown.length) log('[validate] WARN 预编译 CSS 中不存在的类：', unknown.join(' | '));
+  else log('[validate] OK 全部类名均可用');
+  return unknown;
+}
+
+function buildHtml(withMock) {
+  let html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  html = html.replace(/\s*<base href="[^"]*">/, '');
+  html = html.replace('./assets/index-BprGvlr8.js', './assets/app.js');
+  html = html.replace('./assets/index-CyUW4Okg.css', './assets/app.css');
+  html = html.replace(
+    '</head>',
+    '    <link rel="stylesheet" href="./assets/notify.css">\n    <link rel="stylesheet" href="./assets/pc.css">\n    <link rel="stylesheet" href="./assets/safearea.css">\n</head>',
+  );
+  if (withMock) {
+    html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+    html = html.replace(
+      '<script type="module" crossorigin="" src="./assets/app.js"></script>',
+      '<script defer src="./vendor/sql-wasm.js"></script>\n' +
+        '    <script defer src="./mock-platform.js"></script>\n' +
+        '    <script type="module" crossorigin="" src="./assets/app.js"></script>',
+    );
+  }
+  return html;
+}
+
+async function main() {
+  fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
+  log('[build] 编译新增模块');
+  await buildModule();
+  log('[build] 应用补丁');
+  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  const patched = applyPatches(bundle);
+  fs.writeFileSync(path.join(DIST, 'assets', 'app.js'), patched);
+  try {
+    await esbuild.transform(patched, { loader: 'js', format: 'esm' });
+    log('[build] ✓ patched bundle syntax OK');
+  } catch (e) {
+    throw new Error('patched bundle syntax error: ' + (e && e.message));
+  }
+  log('[build] 复制静态资源');
+  fs.copyFileSync(path.join(APP, 'base.js'), path.join(DIST, 'base.js'));
+  fs.copyFileSync(CSS, path.join(DIST, 'assets', 'app.css'));
+  fs.copyFileSync(path.join(SRC, 'notify.css'), path.join(DIST, 'assets', 'notify.css'));
+  fs.copyFileSync(path.join(SRC, 'pc.css'), path.join(DIST, 'assets', 'pc.css'));
+  fs.copyFileSync(path.join(SRC, 'safearea.css'), path.join(DIST, 'assets', 'safearea.css'));
+  log('[build] 生成 index.html');
+  fs.writeFileSync(path.join(DIST, 'index.html'), buildHtml(false));
+  fs.mkdirSync(path.join(PREVIEW, 'assets'), { recursive: true });
+  for (const n of ['app.js', 'app.css', 'notify.js', 'site.js', 'notify.css', 'pc.css', 'safearea.css']) {
+    fs.copyFileSync(path.join(DIST, 'assets', n), path.join(PREVIEW, 'assets', n));
+  }
+  fs.copyFileSync(path.join(DIST, 'base.js'), path.join(PREVIEW, 'base.js'));
+  fs.writeFileSync(path.join(PREVIEW, 'index.html'), buildHtml(true));
+  const unknown = validateClasses();
+  log('[build] done');
+  if (unknown.length) process.exitCode = 2;
+}
+
+if (process.argv[1] && process.argv[1].endsWith('build.mjs')) {
+  main().catch((e) => {
+    console.error('[build] FAILED:', e.message);
+    process.exit(1);
+  });
+}
+

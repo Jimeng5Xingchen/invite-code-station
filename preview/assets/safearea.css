@@ -1,0 +1,329 @@
+/* ==========================================================================
+ * 安全区（safe area）修正
+ * --------------------------------------------------------------------------
+ * 灵光宿主（base.js）会按容器高度设置 --flash-app-safe-area-inset-top：
+ *   容器高 >= 667px → 88px；矮屏 → 0px
+ * 同时宿主会注入一个 #safe-area 元素承载自己的胶囊区（× / ···）。
+ *
+ * 原应用的 CSS 把安全区加了两次：
+ *   #container     { padding-top: var(--flash-app-safe-area-inset-top) }          ← 第一次
+ *   .page-safe-top { padding-top: calc(var(--flash-app-safe-area-inset-top) + 20px) } ← 第二次
+ * 于是在手机上顶部出现约 196px 的空白，PC 端顶部也多出一条空带。
+ *
+ * 这里统一处理：
+ *   - #container 不再加安全区（宿主自己的胶囊区/状态栏已经占位）
+ *   - 页面只保留自己的 20px（登录页 48px）间距
+ *   - PC 端让 #safe-area 脱离文档流，由顶部应用栏覆盖，避免多出一条空带
+ * ========================================================================== */
+
+/* 去掉容器自身的安全区叠加 */
+#container {
+  padding-top: 0 !important;
+}
+
+/* 页面只保留应用自己的间距，不再叠加安全区 */
+.page-safe-top {
+  padding-top: 20px !important;
+}
+
+.page-safe-top-lg {
+  padding-top: 48px !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * PC 端（>= 1024px）：顶部应用栏
+ * ------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  /* 宿主胶囊区不占文档流，由应用栏覆盖，顶部不再多出空带 */
+  #safe-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+
+  /* 应用栏贴顶，左右留出宿主 × / ··· 的位置 */
+  .nf-appbar {
+    top: 0 !important;
+    bottom: auto !important;
+    padding-bottom: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid rgba(214, 211, 209, 0.9) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  .nf-appbar-inner {
+    max-width: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px;
+    height: 64px;
+    padding: 0 72px !important;
+  }
+
+  /* 页面内容紧跟应用栏（64px + 16px） */
+  .page-safe-top:not(.fixed),
+  .page-safe-top-lg:not(.fixed) {
+    padding-left: max(20px, 3vw) !important;
+    padding-right: max(20px, 3vw) !important;
+    padding-top: 80px !important;
+    padding-bottom: 56px !important;
+  }
+
+  /* 浮层页（通知中心 / 管理台 / 设置）：顶部留出宿主胶囊区（× / ···）的高度 */
+  .page-safe-top.fixed {
+    padding-top: 56px !important;
+  }
+
+  /* 通知中心 */
+  div:has(> [data-testid^="notification-item-"]) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+    gap: 14px;
+    align-items: start;
+  }
+
+  /* 我的页面入口（通知中心 / 我的发布 / 管理台 / 用户设置） */
+  div:has(> [data-testid="profile-notification-entry"]) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+    gap: 14px;
+    align-items: start;
+  }
+
+  /* 卡片列表（码库 / 我的发布 / 管理台各列表）：列数随窗口宽度自适应
+     （排除「数据概括」自己的栅格：它的卡片规格相同，但列数另有规则） */
+  div:not(.nf-ov-cards):not(.nf-ov-charts):has(> div[class~="rounded-2xl"][class~="shadow-sm"][class~="p-4"]),
+  div:not(.nf-ov-cards):not(.nf-ov-charts):has(> div[class~="rounded-2xl"][class~="shadow-sm"][class~="p-3.5"]) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+    gap: 14px;
+    align-items: start;
+  }
+
+  /* 列表前置的操作按钮（新建分类 / 发布通知 …）跨整行 */
+  div:not(.nf-ov-cards):not(.nf-ov-charts):has(> div[class~="rounded-2xl"][class~="shadow-sm"][class~="p-4"]) > button:first-child,
+  div:not(.nf-ov-cards):not(.nf-ov-charts):has(> div[class~="rounded-2xl"][class~="shadow-sm"][class~="p-3.5"]) > button:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* 站点信息移入顶栏，页面内的信息条在 PC 端隐藏 */
+  .page-safe-top .nf-sitebar {
+    display: none !important;
+  }
+
+  /* 搜索改为顶栏图标，页面内的搜索行在 PC 端隐藏 */
+  .page-safe-top .nf-library-search {
+    display: none !important;
+  }
+
+  /* 顶栏展开的搜索框 */
+  .nf-appbar-searchbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 320px;
+    max-width: 42vw;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    border: 1px solid #e7e5e4;
+    background: #ffffff;
+    color: #57534e;
+  }
+
+  /* 左侧：站点信息 + 搜索图标 */
+  .nf-appbar-left {
+    display: flex !important;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .nf-appbar-search {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid #e7e5e4;
+    background: #ffffff;
+    color: #57534e;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .nf-appbar-search:hover {
+    background: #f5f5f4;
+    color: #065f46;
+  }
+
+  /* 右侧：导航项 */
+  .nf-appbar-right {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center;
+    gap: 20px;
+  }
+
+  /* 右侧：导航项 */
+  .nf-appbar-nav {
+    flex: 0 0 auto !important;
+    justify-content: flex-end !important;
+    gap: 6px;
+  }
+
+  .nf-appbar-tab {
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 9px 18px !important;
+    border-radius: 10px !important;
+    font-weight: 500;
+  }
+
+  .nf-appbar-tab > span:last-child {
+    font-size: 13px !important;
+  }
+
+  /* 管理台统计卡片：随宽度自适应 */
+  div.grid.grid-cols-3.gap-3 {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  }
+
+  /* 邮件与规则面板：三个区块在宽屏并排铺满 */
+  .nf-panels {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)) !important;
+    gap: 16px !important;
+    align-items: start;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 管理台 · 数据概括
+ * --------------------------------------------------------------------------
+ * Tailwind 是预编译产物、没有响应式栅格类，这里用自有 CSS 实现列数自适应。
+ * ------------------------------------------------------------------------- */
+
+.nf-ov-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .nf-ov-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .nf-ov-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.nf-ov-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* 趋势折线图 */
+.nf-trend {
+  min-width: 0;
+}
+
+.nf-trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.nf-trend-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.nf-trend-grid {
+  stroke: #f0efed;
+  stroke-width: 1;
+}
+
+.nf-trend-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.nf-trend-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #78716c;
+}
+
+.nf-trend-legend-item b {
+  color: #1c1917;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.nf-trend-dotmark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.nf-trend-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #a8a29e;
+}
+
+.dark .nf-trend-grid {
+  stroke: #292524;
+}
+.dark .nf-trend-labels {
+  color: #78716c;
+}
+.dark .nf-trend-legend-item {
+  color: #a8a29e;
+}
+.dark .nf-trend-legend-item b {
+  color: #fafaf9;
+}
+
+/* ---------------------------------------------------------------------------
+ * 深色模式下的顶部应用栏
+ * ------------------------------------------------------------------------- */
+.dark .nf-appbar {
+  background: rgba(28, 25, 23, 0.92) !important;
+  border-bottom-color: rgba(68, 64, 60, 0.9) !important;
+}
+.dark .nf-appbar-search {
+  background: #1c1917;
+  border-color: #44403c;
+  color: #a8a29e;
+}
+.dark .nf-appbar-search:hover {
+  background: #292524;
+  color: #6ee7b7;
+}
+.dark .nf-appbar-searchbox {
+  background: #1c1917;
+  border-color: #44403c;
+  color: #a8a29e;
+}

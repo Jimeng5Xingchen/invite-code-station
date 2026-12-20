@@ -1,0 +1,11 @@
+node_modules/
+shots/
+output/
+dist/
+.home/
+.archon/
+.mavis/
+.plugin-cache/
+attachments/
+*.log
+.DS_Store
