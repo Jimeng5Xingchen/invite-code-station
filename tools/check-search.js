@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 const OUT = '/workspace/docs/screenshots';
 
@@ -10,6 +11,7 @@ const OUT = '/workspace/docs/screenshots';
   page.on('console', (m) => { if (m.type()==='error') errors.push(m.text()); });
   await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
   await page.waitForTimeout(2200);
+  await enableDemo(page);
   await page.evaluate(async () => {
     const site = await import('/preview/assets/site.js');
     await site.saveSiteSettings({ siteName: '码上分享', siteIntro: '一个专注邀请码分享的小站', initialized: true });

@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 const OUT = '/workspace/docs/screenshots';
 
@@ -11,6 +12,7 @@ const OUT = '/workspace/docs/screenshots';
     const page = await ctx.newPage();
     await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
     await page.waitForTimeout(2200);
+  await enableDemo(page);
     // 触发部署引导
     await page.evaluate(async () => {
       await window.lingguang.db.execute({ sql: "DELETE FROM app_documents WHERE scope = 'settings' AND id = 'site'", binds: [] });

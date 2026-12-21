@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
 (async () => {
@@ -9,6 +10,7 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
     const page = await ctx.newPage();
     await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
     await page.waitForTimeout(2200);
+  await enableDemo(page);
     await page.getByTestId('tab-profile').click();
     await page.waitForTimeout(900);
     await page.getByTestId('profile-notification-entry').click();

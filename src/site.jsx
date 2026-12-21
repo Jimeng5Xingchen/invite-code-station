@@ -127,6 +127,8 @@ const DEFAULT_SITE = {
   aboutEnabled: true,
   aboutContent: '',
   aboutContact: '',
+  // 演示模式：开启才展示内置的示例数据，默认关闭
+  demoMode: false,
   agreements: {},
   initialized: false,
   updatedAt: 0,
@@ -162,6 +164,50 @@ function normalizeSite(doc) {
   }
   base.agreements = agreements;
   return base;
+}
+
+/**
+ * 演示（种子）数据的记录 id。
+ * 这些是 mock-platform.js / 演示环境播种时写入的那一批：
+ * 3 个示例用户、2 个示例分类、5 条示例邀请码、1 个活动项目源、2 条活动码、2 条通知。
+ * 真实用户与真实邀请码用的是 uuid，不会命中。
+ */
+const DEMO_RECORD_IDS = [
+  'u-admin', 'u-lin', 'u-qi',
+  'c-1', 'c-2',
+  'i-1', 'i-2', 'i-3', 'i-4', 'i-5',
+  'a-1', 'ac-1', 'ac-2',
+  'nt-1', 'nt-2',
+];
+
+const DEMO_ID_SET = new Set(DEMO_RECORD_IDS);
+
+/** 是否属于内置演示数据 */
+export function isDemoRecord(id) {
+  const key = String(id || '');
+  if (DEMO_ID_SET.has(key)) return true;
+  // 到期提醒由邀请码派生（ntf-expiry-<邀请码 id>），邀请码是演示数据就一起隐藏
+  const prefix = 'ntf-expiry-';
+  if (key.indexOf(prefix) === 0) return DEMO_ID_SET.has(key.slice(prefix.length));
+  return false;
+}
+
+/**
+ * 演示模式关闭时过滤掉演示数据。
+ * 列表统一走这里，各处不用各自判断。
+ */
+export async function filterDemoRows(rows) {
+  if (!Array.isArray(rows)) return rows;
+  const s = await loadSiteSettings();
+  if (s.demoMode) return rows;
+  return rows.filter((row) => !isDemoRecord(row && row.id));
+}
+
+/** 统计口径用的 SQL 排除条件（演示模式关闭时排除种子 id） */
+async function demoSqlFilter() {
+  const s = await loadSiteSettings();
+  const on = !!s.demoMode;
+  return { on, binds: on ? [] : DEMO_RECORD_IDS.slice() };
 }
 
 /** 站点设置的进程内缓存：多个入口共用一份，避免每个组件都去查一次库 */
@@ -773,6 +819,11 @@ export function SiteBar() {
       <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900">
         {settings.siteName || '邀请码分享站'}
       </p>
+      {settings.demoMode ? (
+        <span className="nf-tag nf-tag-neutral shrink-0" data-testid="site-demo-badge">
+          演示
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -823,6 +874,11 @@ export function AppBar({ tabs, active, onSelect, icon, onSearch }) {
               <span className="truncate text-[14px] font-semibold text-neutral-900">
                 {site.siteName || '邀请码分享站'}
               </span>
+              {site.demoMode ? (
+                <span className="nf-tag nf-tag-neutral shrink-0" data-testid="appbar-demo-badge">
+                  演示
+                </span>
+              ) : null}
             </span>
           ) : null}
           {searchOpen ? (
@@ -937,7 +993,7 @@ function num(value) {
 }
 
 /** 加载站点概览：各类计数 + 近 7 天趋势 */
-export function loadOverview() {
+export async function loadOverview() {
   const dayMs = 86400000;
   const bucket = (rows) => {
     const days = 7;
@@ -958,14 +1014,22 @@ export function loadOverview() {
     const p = (n) => `${n}`.padStart(2, '0');
     labels.push(`${p(d.getMonth() + 1)}-${p(d.getDate())}`);
   }
+  const demo = await demoSqlFilter();
+  const ex = demo.on ? '' : ` AND id NOT IN (${demo.binds.map(() => '?').join(',')})`;
+  const binds = demo.on ? [] : demo.binds;
+  const trend = (table) =>
+    sqlQuery(
+      `SELECT created_at FROM ${table} WHERE 1=1${ex} ORDER BY created_at DESC LIMIT 500`,
+      binds,
+    );
   return Promise.all([
-    sqlQuery('SELECT COUNT(*) AS total FROM users', []),
-    sqlQuery('SELECT COUNT(*) AS total, SUM(copy_count) AS copies FROM invites', []),
-    sqlQuery('SELECT COUNT(*) AS total FROM notifications', []),
-    sqlQuery('SELECT COUNT(*) AS total FROM categories', []),
-    sqlQuery('SELECT created_at FROM invites ORDER BY created_at DESC LIMIT 500', []),
-    sqlQuery('SELECT created_at FROM notifications ORDER BY created_at DESC LIMIT 500', []),
-    sqlQuery('SELECT created_at FROM users ORDER BY created_at DESC LIMIT 500', []),
+    sqlQuery(`SELECT COUNT(*) AS total FROM users WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total, SUM(copy_count) AS copies FROM invites WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total FROM notifications WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total FROM categories WHERE 1=1${ex}`, binds),
+    trend('invites'),
+    trend('notifications'),
+    trend('users'),
   ])
     .then(([users, invites, notices, cats, inviteRows, noticeRows, userRows]) => {
       const u = users && users.data && users.data[0];
@@ -2492,6 +2556,13 @@ export function AdminSitePanel() {
         <p className="text-[15px] font-semibold text-neutral-900">显示开关</p>
         <div className="mt-3 flex flex-col gap-3">
           <Switch
+            label="演示模式"
+            hint="开启后展示内置的示例数据（示例用户 / 邀请码 / 活动 / 通知）；关闭后示例数据不出现在各个列表与统计里"
+            checked={site.demoMode === true}
+            onChange={(v) => set({ demoMode: v })}
+            testId="site-demo-mode"
+          />
+          <Switch
             label="码库页显示站点信息条"
             hint="在码库页顶部展示 logo 与站点名称"
             checked={site.showSiteBar !== false}
@@ -2542,7 +2613,7 @@ export function AdminSitePanel() {
         <p className="text-[15px] font-semibold text-neutral-900">协议与须知</p>
         <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
           隐私协议、使用须知、服务条款的正文与版本在这里维护。正文改动并保存后，
-          「我的」里的对应页面立即显示新内容，并自动记录新的更新时间与版本。
+          「关于本站」页里的对应协议立即显示新内容，并自动记录新的更新时间与版本。
         </p>
         <div className="mt-3 flex flex-col gap-3">
           {AGREEMENT_KEYS.map((key) => {
@@ -2562,7 +2633,7 @@ export function AdminSitePanel() {
               >
                 <Switch
                   label={AGREEMENT_META[key].label}
-                  hint={`在「我的」中显示「${AGREEMENT_META[key].label}」入口`}
+                  hint={`在「关于本站」页中发布「${AGREEMENT_META[key].label}」`}
                   checked={item.enabled !== false}
                   onChange={(v) => patchAgreement({ enabled: v })}
                   testId={`site-agreement-${key}-enabled`}

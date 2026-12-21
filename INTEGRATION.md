@@ -930,3 +930,371 @@ import { AdminUsersPanel, AdminSitePanel } from './site.jsx';
 
 // 站点设置面板里加白名单区块（参考 site.jsx 的 AdminSitePanel）
 ```
+
+## 20. 暗黑模式补全
+
+### 20.1 现象
+
+切到深色后，主界面（码库 / 活动 / 我的）颜色正常，但**通知中心、用户设置、管理台**
+这几个全屏浮层页仍然是浅色底，未读卡片叠在白底上发灰、几乎不可读。
+
+### 20.2 根因：应用自带暗色规则有两个缺陷
+
+v15 原始 CSS（`app-v15/assets/index-CyUW4Okg.css`）里：
+
+```css
+.dark .bg-\[#F7F5F1\]{background-color:#141417}
+.dark #container,.dark html,.dark body{background-color:#141417}
+```
+
+1. **`#` 漏了转义**：CSS 里 `#` 起始的是 ID 选择器。写成 `bg-\\[#F7F5F1\]` 后
+   选择器实际被解析成「class 为 `bg-[` 且 id 为 `F7F5F1]`」——永远匹配不到任何元素，
+   于是 `bg-[#F7F5F1]` 在深色下仍然是浅色。这个类用在
+   **`#container`（主容器）和所有全屏浮层页**（通知中心 z-80 / z-90、用户设置 z-80），
+   所以整页发白。
+2. **`.dark html` 语义不成立**：`html` 不可能是 `.dark` 的后代，规则永不命中，
+   `<html>` 自身底色没变，页面滚到边界会露出浅色。
+
+### 20.3 处理方式
+
+不改动应用原始 CSS（保持导出物原样），在自有样式 `src/dark.css` 里补正确规则：
+
+```css
+.dark .bg-\[\#F7F5F1\] { background-color: #141417; }
+html.dark { background-color: #141417; }
+```
+
+### 20.4 补齐的暗色类
+
+应用自带暗色层只覆盖了 38 个类，带**透明度修饰**与**冷色色板**的类没覆盖，
+深色下会露出浅色底。`src/dark.css` 补齐如下：
+
+| 类别 | 类 |
+|---|---|
+| 背景（带透明度） | `bg-emerald-50/40`、`/50`、`/60`、`bg-neutral-900/40`、`/90`、`bg-black/40` |
+| 背景（冷色板） | `bg-sky-50`、`bg-violet-50`、`bg-teal-50` |
+| 边框 | `border-emerald-700/40`、`border-emerald-200/70`、`border-emerald-800/15`、`border-emerald-800`、`border-neutral-200/70`、`border-t-emerald-800` |
+| 文字 | `text-teal-700`、`text-violet-700`、`text-sky-700` |
+| 其他 | `bg-emerald-700`、深色滚动条、`::placeholder` |
+
+覆盖缺口是**脚本量化**出来的，不是目测：
+
+```bash
+python3 tools/darkcheck.py     # 列出「产物用到但暗色未覆盖」的色彩类
+node tools/capture-dark.js     # 深色模式全页面截图 + 断言
+```
+
+### 20.5 接入方式
+
+源码工程里把 `dark.css` 放进 `index.html` 的 `<head>`（**放在 app.css 之后**，
+保证同特异度时自有规则生效）：
+
+```html
+<link rel="stylesheet" href="./assets/app.css">
+<link rel="stylesheet" href="./assets/notify.css">
+<link rel="stylesheet" href="./assets/pc.css">
+<link rel="stylesheet" href="./assets/safearea.css">
+<link rel="stylesheet" href="./assets/dark.css">
+```
+
+> 深色开关由应用自己控制：`document.documentElement.classList.toggle("dark", ...)`，
+> 所以自定义规则一律用 `.dark xxx` / `html.dark` 前缀，**不要用 `prefers-color-scheme`**
+> —— 用户手动选「浅色」时系统是深色的话，媒体查询会让页面半深半浅。
+
+---
+
+## 21. 自建部署（Docker / Cloudflare Workers）
+
+完整说明见 [`deploy/README.md`](deploy/README.md)，这里只列要点。
+
+### 21.1 Docker
+
+```bash
+docker build -f deploy/docker/Dockerfile -t invite-code-station:latest .
+docker run -d -p 8080:80 invite-code-station:latest
+# 或
+docker compose -f deploy/docker/docker-compose.yml up -d --build
+```
+
+镜像两阶段：`node:20-alpine` 构建（`npm ci` → `node tools/build.mjs`），
+`nginx:1.27-alpine` 运行（只带 `preview/` + nginx 配置，SPA 回退 + gzip + 缓存策略）。
+
+> `build.mjs` 的仓库根路径按脚本自身位置推导（`path.resolve(HERE, '..')`），
+> 因此在容器的 `/app` 下同样能跑通。
+
+### 21.2 Cloudflare Workers
+
+```bash
+node tools/build.mjs        # 先产出 preview/
+cd deploy/workers
+wrangler deploy
+```
+
+`wrangler.toml` 用 Workers Static Assets 托管 `preview/`，
+`not_found_handling = "single-page-application"` 负责 SPA 回退；
+`src/index.js` 只做健康检查、安全响应头与缓存策略。
+
+### 21.3 边界
+
+这两个方案托管的都是**演示版**（数据在浏览器 localStorage，sql.js 真 SQLite），
+**没有服务端**。要真实多端共享数据，需把 `preview/mock-platform.js` 换成自建 API，
+接口契约见 `deploy/README.md`《接真实后端》。
+
+## 22. 关于页 · 隐私协议 · 使用须知 · 服务条款
+
+### 22.1 这一版做了什么
+
+> **入口结构（后续调整）**：「我的」里只保留「关于本站」一个入口，
+> 隐私协议 / 使用须知 / 服务条款不再单独占入口，改为从关于页里的「协议与须知」列表进入。
+> 管理台里每份协议的开关语义也相应变成「在关于页中发布该协议」。
+
+| 改动 | 位置 |
+| --- | --- |
+| **移除「站点介绍配图」** | 管理台「站点设置」与初始化引导里的图片选择器全部去掉，登录页也不再渲染配图 |
+| **「我的」新增 1 个入口** | 关于本站（隐私协议 / 使用须知 / 服务条款不单独占入口，从关于页进入） |
+| **管理台新增 2 个区块** | 「站点设置」→「关于页」「协议与须知」 |
+
+> 「站点介绍配图」这个字段（`siteIntroImage`）已经从默认值、管理台、引导向导、
+> 登录页渲染里全部移除。老文档里残留的同名字段会被忽略，不影响运行。
+
+### 22.2 数据结构（全部存在站点设置文档里）
+
+仍是 `app_documents` 单表模型，`scope='settings' id='site'`，**不需要 DDL 变更**：
+
+```json
+{
+  "siteName": "邀请码分享站",
+  "siteIntro": "……",
+  "aboutEnabled": true,
+  "aboutContent": "关于页补充说明",
+  "aboutContact": "联系方式",
+  "agreements": {
+    "privacy": { "enabled": true, "content": "……", "version": "1.0", "updatedAt": 0, "history": [] },
+    "usage":   { "enabled": true, "content": "……", "version": "1.0", "updatedAt": 0, "history": [] },
+    "terms":   { "enabled": true, "content": "……", "version": "1.0", "updatedAt": 0, "history": [] }
+  }
+}
+```
+
+老文档没有 `about*` / `agreements` 字段时，`normalizeSite()` 会逐项兜底，
+不会读到 `undefined`。三份协议都带一份初始模板文本，管理员可在管理台直接改写。
+
+### 22.3 协议改动怎么生效
+
+保存站点设置时，`withAgreementUpdates()` 会逐份比对正文：
+
+- **正文没变**：`updatedAt` 与变更记录保持原样；
+- **正文变了**：自动写新的 `updatedAt`，并往 `history` 里追加一条
+  `{ version, updatedAt }`（最多保留 10 条），管理台里能看到「v1.0 · 2026-12-21 更新」这样的记录；
+- **版本号**：留空则沿用旧版本号，否则用管理员填的值。
+
+用户侧页面读的是同一份文档，所以**管理员保存后，用户页立即显示新内容、新版本号和新日期**，
+不需要重新发布应用。
+
+### 22.4 接入方式
+
+两处补丁 + 一个模块导出：
+
+```js
+// build.mjs 的 PATCHES
+
+// 27 我的页面增加「关于本站」入口（插在「通知中心 / 我的发布 / 管理台」同一个
+//    children 数组里，PC 端才会和其它入口一起平铺）
+{
+  name: '27 我的页面增加「关于本站」入口',
+  find: 'accent:!0}):null]})',
+  replace:
+    'accent:!0}):null,' +
+    'i.jsx(SF.ProfileLegalEntry,{kind:"about"})' +
+    ']})',
+},
+
+// 28 应用容器挂载关于页 / 协议页浮层宿主
+{
+  name: '28 应用容器挂载关于页 / 协议页浮层宿主',
+  find: 'i.jsx(Ep,{open:y,onClose:()=>k(!1)})]}),R&&a?i.jsx(fp,',
+  replace: 'i.jsx(Ep,{open:y,onClose:()=>k(!1)}),i.jsx(SF.LegalHost,{})]}),R&&a?i.jsx(fp,',
+}
+```
+
+模块侧新增导出：
+
+| 导出 | 作用 |
+| --- | --- |
+| `ProfileLegalEntry` | 「我的」页面的入口组件（当前只用 `kind="about"`），由设置里的开关决定是否显示 |
+| `LegalHost` | 协议页浮层宿主，挂在应用容器里 |
+| `openLegalPage(key)` | 打开某一页 |
+
+> **踩坑**：补丁 27 的插入点必须是「我的」页面的**入口数组**（`accent:!0}):null]})`）。
+> 「用户设置」那一条在独立的 `div` 里，插到它后面不会进入 PC 端的栅格；
+> 插到它 `children` 里则会因为该 `children` 不是数组而直接语法报错。
+>
+> 另一个坑：新写的 JSX 里**不要把局部变量命名成 `h`**（比如 `.map((h, i) => ...)`），
+> esbuild 会把 JSX 工厂改名为 `h2`，而 `h2` 并不存在，运行时直接
+> `TypeError: h2 is not a function`（本项目已有的约定）。
+
+### 22.5 接入步骤
+
+源码工程里：
+
+1. `src/site.jsx` 里的 `AGREEMENT_META` / `normalizeSite` / `withAgreementUpdates`
+   与 `LegalOverlay` / `LegalHost` / `ProfileLegalEntry` 整段照搬；
+2. `src/notify.css` 加上 `.nf-doc`（协议正文按换行分段显示）；
+3. 应用上面两条补丁；
+4. 管理台「站点设置」里维护协议正文即可。
+
+验证：
+
+```bash
+node tools/flow-legal.js      # 8 个场景：入口 / 关于页 / 协议正文 / 管理台编辑 / 开关生效
+node tools/capture-legal.js   # 截图
+```
+
+## 23. 发布页 · 邀请码形式（邀请码 / 兑换码）
+
+### 23.1 做了什么
+
+| 改动 | 位置 |
+| --- | --- |
+| **发布页新增「邀请码形式」** | 折叠态一行（标题 + 当前值 + 箭头），点开浮层选「邀请码 / 兑换码」，选中项高亮带对勾，选完自动收起 |
+| **卡片增加形式徽章** | 码库、我的发布、管理台的邀请码卡片上多一枚「邀请码 / 兑换码」徽章（琥珀色，与活动页同一套词汇） |
+| **管理台移除「码管理」** | 活动管理卡片的「码管理」按钮与对应弹窗一起下线，卡片上只剩「编辑 / 删除」 |
+
+交互参考 iOS 设置里的下拉选择：折叠态只占一行，点开后浮层盖在下方内容上，
+点浮层外任意位置收起。
+
+### 23.2 落点：还是文档表，不建 DDL
+
+`invites` 表没有「形式」这一列（列只有 id / project_name / code / code_type /
+description / category_id / publisher_id / publisher_name / copy_count /
+created_at / expires_at / max_uses），所以形式存 `app_documents`：
+
+```
+{ scope: 'invite_form', id: <邀请码 id>, data: { form: 'invite' | 'redeem' } }
+```
+
+* **写**：发布成功后，用同一条 `INSERT OR REPLACE INTO app_documents` 写一条文档；
+* **读**：列表加载时一条 `SELECT id, data FROM app_documents WHERE scope='invite_form'`
+  拉全量，合并成 `row.form`；
+* 拿不到形式时**不加徽章**（而不是显示成错的默认值），所以历史邀请码没有徽章。
+
+### 23.3 与「邀请码类型」的关系
+
+两个是不同维度，**并存**：
+
+| 字段 | 选项 | 含义 |
+| --- | --- | --- |
+| 邀请码类型（原有） | 自动识别 / 链接型 / 纯码型 | 内容的形态（是链接还是纯码文本） |
+| 邀请码形式（新增） | 邀请码 / 兑换码 | 这个码的用途分类 |
+
+### 23.4 补丁清单
+
+| 补丁 | 作用 |
+| --- | --- |
+| 29 | 发布页「邀请码类型」区块后插入 `SF.InviteFormSelect` |
+| 30 | 发布时把 `form:SF.getInviteForm()` 传给发布函数 |
+| 31 / 32 / 33 | 码库、我的发布、管理台的列表加载后合并形式 |
+| 34 / 35 / 36 | 三处卡片渲染加形式徽章（复用应用里已有的 `kc()`：invite→邀请码、redeem→兑换码） |
+| 37 | 管理台活动卡移除「码管理」按钮 |
+| 38 | 管理台移除活动码管理弹窗（入口已下线） |
+| 39（FN_PATCHES） | 发布函数在插入 `invites` 后补写 `invite_form` 文档 |
+
+> **踩坑**：39 用 `replaceFunction` 替换 `Uf`，原函数是 `async function Uf(...)`，
+> 替换时只写 `function Uf(...)`（前缀 `async ` 会被保留），
+> 写重了会变成 `async async function` 直接语法报错。
+>
+> 另外 `PATCHES` 原来要求锚点唯一，这里码库与管理台的徽章代码完全一样，
+> 所以给补丁加了 `replaceAll: true` 支持（见 `build.mjs` 的 `applyPatches`）。
+
+### 23.5 接入方式
+
+源码工程里：
+
+1. `src/notify.jsx`：`SCOPE.INVITE_FORM`、`loadInviteForms()`、`applyInviteForms()`
+2. `src/site.jsx`：`inviteForm` 模块级变量、`getInviteForm()`、`InviteFormSelect`
+3. 应用上面 11 条补丁
+4. 想改文案 / 增删选项：改 `site.jsx` 里的 `INVITE_FORM_OPTIONS`
+
+### 23.6 验证
+
+```bash
+node tools/flow-form.js       # 7 个场景：折叠态 / 展开浮层 / 选中收起 / 落库 / 两处徽章 / 码管理已移除
+node tools/capture-form.js    # 截图
+```
+
+## 24. 演示模式
+
+### 24.1 行为
+
+管理台 → 站点设置 → **显示开关 → 演示模式**：
+
+| 状态 | 效果 |
+| --- | --- |
+| **关闭（默认）** | 内置示例数据全部隐藏：码库、我的发布、活动页、通知中心、管理台各列表都看不到示例记录；「数据概括」��统计口径也同步排除 |
+| **开启** | 示例数据照常展示，站点名旁出现「演示」徽章（移动端信息条 / PC 顶栏） |
+
+默认关闭 = 上线即是一个干净的空站；需要做演示、或者想看示例长什么样时再打开。
+
+### 24.2 演示数据怎么认
+
+按**种子 id** 识别（`mock-platform.js` / 演示环境播种时写入的那一批）：
+
+| 表 | id |
+| --- | --- |
+| users | `u-admin`、`u-lin`、`u-qi` |
+| categories | `c-1`、`c-2` |
+| invites | `i-1` ~ `i-5` |
+| activity_projects | `a-1` |
+| activity_code_list | `ac-1`、`ac-2` |
+| notifications | `nt-1`、`nt-2` |
+
+真实用户与真实邀请码用的是 uuid，不会命中，所以这个开关**只影响演示数据**，不会误伤真实内容。
+
+到期提醒是由邀请码派生出来的（`ntf-expiry-<邀请码 id>`），邀请码是示例数据时，提醒也一起隐藏。
+
+### 24.3 过滤范围
+
+| 位置 | 实现 |
+| --- | --- |
+| 码库 / 我的发布 | 补丁 31 / 32 → `SF.filterDemoRows()` |
+| 通知中心 | 补丁 40 |
+| 活动页（项目源 + 活动码） | 补丁 41 |
+| 管理台（用户 / 邀请码 / 分类 / 活动 / 通知） | 补丁 42 |
+| 数据概括统计 | `loadOverview()` 的 SQL 带 `AND id NOT IN (...)` |
+
+统一入口：
+
+```js
+// src/site.jsx
+export function isDemoRecord(id) { ... }
+export async function filterDemoRows(rows) {
+  const s = await loadSiteSettings();
+  if (s.demoMode) return rows;
+  return rows.filter((row) => !isDemoRecord(row && row.id));
+}
+```
+
+### 24.4 对测试与截图的影响
+
+演示模式默认关闭，所以**依赖示例数据的用例与截图脚本要先打开它**。
+统一放在 `tools/demo-helper.js`：
+
+```js
+const { enableDemo } = require('./demo-helper');
+// ...
+await page.goto(...);
+await page.waitForTimeout(2200);
+await enableDemo(page);   // 打开演示模式并重载
+```
+
+`enableDemo` 直接改站点设置文档（`scope='settings' id='site'` → `demoMode: true`）再重载页面。
+验证默认关闭的行为用 `tools/flow-demo.js`（它**不**开演示模式）。
+
+### 24.5 接入步骤
+
+源码工程里：
+
+1. `src/site.jsx`：`DEFAULT_SITE.demoMode`、`DEMO_RECORD_IDS`、`isDemoRecord`、
+   `filterDemoRows`、`demoSqlFilter`，以及管理台的开关与「演示」徽章；
+2. 应用补丁 31 / 32 / 40 / 41 / 42；
+3. 演示环境的种子 id 若与本表不同，改 `DEMO_RECORD_IDS` 即可。

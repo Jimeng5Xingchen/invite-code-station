@@ -1,0 +1,86 @@
+/* ==========================================================================
+ * 暗黑模式补全
+ * --------------------------------------------------------------------------
+ * 应用自带的 .dark 覆盖层只处理了 41 个类（bg-white / bg-neutral-100 /
+ * text-neutral-900 / border-emerald-800/20 …），带透明度的修饰类
+ * （bg-emerald-50/50、border-emerald-700/40 等）以及 violet / teal / sky
+ * 这几组色板都没有覆盖，深色下会露出浅色底 —— 例如码库卡片里的复制框
+ * 会变成一块灰白色。
+ *
+ * 这里按应用自身的暗色调色板补齐所有实际用到但未覆盖的类。
+ * ========================================================================== */
+
+/* ------------------------------- 背景 ---------------------------------- */
+
+/* 通知中心未读卡 / 码库复制框 / 活动卡 */
+.dark .bg-emerald-50\/40 { background-color: rgba(16, 40, 31, 0.55); }
+.dark .bg-emerald-50\/50 { background-color: rgba(16, 40, 31, 0.6); }
+.dark .bg-emerald-50\/60 { background-color: rgba(16, 40, 31, 0.7); }
+
+.dark .bg-sky-50 { background-color: #16202e; }
+.dark .bg-violet-50 { background-color: #211b30; }
+.dark .bg-teal-50 { background-color: #0d2422; }
+
+/* 弹窗遮罩与 toast */
+.dark .bg-neutral-900\/40 { background-color: rgba(10, 10, 12, 0.6); }
+.dark .bg-neutral-900\/90 { background-color: rgba(20, 20, 23, 0.95); }
+.dark .bg-black\/40 { background-color: rgba(0, 0, 0, 0.55); }
+
+/* ------------------------------- 边框 ---------------------------------- */
+
+/* 码库复制框的虚线边 */
+.dark .border-emerald-700\/40 { border-color: rgba(52, 211, 153, 0.35); }
+
+/* 通知中心未读卡边框 */
+.dark .border-emerald-200\/70 { border-color: rgba(52, 211, 153, 0.32); }
+
+/* 移动端顶栏（tabbar）底边：neutral-200 在深色下是一条亮线 */
+.dark .border-neutral-200\/70 { border-color: rgba(68, 64, 60, 0.9); }
+
+/* 启动加载动画的旋转弧（emerald-800 在深色下几乎不可见） */
+.dark .border-t-emerald-800 { border-top-color: #34d399; }
+
+/* 站点设置 / 用户设置里的强调边框 */
+.dark .border-emerald-800\/15 { border-color: rgba(52, 211, 153, 0.35); }
+.dark .border-emerald-800 { border-color: rgba(52, 211, 153, 0.4); }
+
+/* ------------------------------- 文字 ---------------------------------- */
+
+.dark .text-teal-700 { color: #5eead4; }
+.dark .text-violet-700 { color: #c4b5fd; }
+.dark .text-sky-700 { color: #93c5fd; }
+
+/* ------------------------------------------------------------------
+ * 应用自带暗色规则的两个缺陷（v15 原始 CSS）
+ * ------------------------------------------------------------------
+ * 1) .dark .bg-\[#F7F5F1\] 里的 # 漏了转义
+ *    选择器被解析成「class bg-[ 且 id F7F5F1]」，永远匹配不到元素，
+ *    于是 bg-[#F7F5F1] 在深色下仍是浅色底。
+ *    这个类用在 #container（主容器）和所有全屏浮层页
+ *    （通知中心 / 用户设置 / 管理台），不补就是整页发白。
+ * 2) .dark html 永远不成立
+ *    html 不可能是 .dark 的后代，所以 <html> 自身的底色没有变，
+ *    滚动到边界时会露出浅色。
+ * ------------------------------------------------------------------ */
+
+.dark .bg-\[\#F7F5F1\] {
+  background-color: #141417;
+}
+
+html.dark {
+  background-color: #141417;
+}
+
+/* ---------------------------- 其他细节 --------------------------------- */
+
+/* 分段控件选中项在深色下需要更明确的对比 */
+.dark .bg-emerald-700 { background-color: #047857; }
+
+/* 深色下的滚动条 */
+.dark ::-webkit-scrollbar { width: 8px; height: 8px; }
+.dark ::-webkit-scrollbar-thumb { background: #3d3d43; border-radius: 9999px; }
+.dark ::-webkit-scrollbar-track { background: transparent; }
+
+/* 深色下输入框占位符更暗一点，避免抢视线 */
+.dark input::placeholder,
+.dark textarea::placeholder { color: #6b6561; }

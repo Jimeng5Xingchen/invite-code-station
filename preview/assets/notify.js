@@ -18,7 +18,9 @@ const SCOPE = {
   SETTINGS: "settings",
   EMAIL_LOG: "email_log",
   PREF: "pref",
-  READ: "read_state"
+  READ: "read_state",
+  // 邀请码的「形式」（邀请码 / 兑换码）—— invites 表没有这一列，存文档
+  INVITE_FORM: "invite_form"
 };
 const NOTICE_TYPES = [
   { value: "announcement", label: "\u7CFB\u7EDF\u516C\u544A" },
@@ -91,6 +93,35 @@ function sessionUser() {
   } catch (e) {
     return null;
   }
+}
+let inviteFormMap = null;
+async function loadInviteForms() {
+  try {
+    const r = await sqlQuery(
+      "SELECT id, data FROM app_documents WHERE scope = ?",
+      [SCOPE.INVITE_FORM]
+    );
+    const map = {};
+    if (r && r.ok && Array.isArray(r.data)) {
+      r.data.forEach((row) => {
+        try {
+          const d = JSON.parse(row.data);
+          if (d && d.form) map[row.id] = d.form;
+        } catch (e) {
+        }
+      });
+    }
+    inviteFormMap = map;
+    return map;
+  } catch (e) {
+    return {};
+  }
+}
+function applyInviteForms(rows) {
+  if (!Array.isArray(rows) || !inviteFormMap) return rows;
+  return rows.map(
+    (row) => inviteFormMap[row.id] ? { ...row, form: inviteFormMap[row.id] } : row
+  );
 }
 async function sqlExec(sql, binds, timeoutMs = 6e3) {
   const db = window.lingguang && window.lingguang.db;
@@ -956,6 +987,7 @@ export {
   AdminMailPanel,
   MailSubscriptionCard,
   SCOPE,
+  applyInviteForms,
   clearEmailLogs,
   enqueueEmail,
   getEmailSettings,
@@ -969,6 +1001,7 @@ export {
   listEmailLogs,
   listExpiryNotices,
   listUserPrefs,
+  loadInviteForms,
   markRead,
   onNotificationUpsert,
   readCacheIds,

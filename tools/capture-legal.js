@@ -13,7 +13,7 @@ const OUT = '/workspace/docs/screenshots';
     await page.getByTestId('tab-profile').click(); await page.waitForTimeout(1000);
     await page.evaluate(() => document.querySelector('[data-testid="profile-about-entry"]').scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(400);
-    await page.screenshot({ path: OUT + '/70-我的-关于与协议入口.png' });
+    await page.screenshot({ path: OUT + '/70-我的-关于本站入口.png' });
     console.log('  70-我的-关于与协议入口');
 
     await page.getByTestId('profile-about-entry').click(); await page.waitForTimeout(900);
@@ -41,7 +41,7 @@ const OUT = '/workspace/docs/screenshots';
     await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
     await page.waitForTimeout(2400);
     await page.getByTestId('tab-profile').click(); await page.waitForTimeout(1200);
-    await page.screenshot({ path: OUT + '/74-PC-我的-关于与协议入口.png' });
+    await page.screenshot({ path: OUT + '/74-PC-我的-关于本站入口.png' });
     console.log('  74-PC-我的-关于与协议入口');
     await page.getByTestId('profile-about-entry').click(); await page.waitForTimeout(900);
     await page.screenshot({ path: OUT + '/75-PC-关于页.png' });

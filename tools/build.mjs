@@ -108,12 +108,12 @@ export const PATCHES = [
   {
     name: '31 码库列表合并邀请码形式',
     find: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);c(J),x($),re(!1),he(!1)',
-    replace: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);await NF.loadInviteForms();c(NF.applyInviteForms(J)),x($),re(!1),he(!1)',
+    replace: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);await NF.loadInviteForms();c(await SF.filterDemoRows(NF.applyInviteForms(J))),x($),re(!1),he(!1)',
   },
   {
     name: '32 我的发布合并邀请码形式',
     find: 'const O=await yc(void 0,void 0,"all");y(O.filter(q=>q.publisherId===a.id)),R(!1)',
-    replace: 'const O=await yc(void 0,void 0,"all");await NF.loadInviteForms();y(NF.applyInviteForms(O).filter(q=>q.publisherId===a.id)),R(!1)',
+    replace: 'const O=await yc(void 0,void 0,"all");await NF.loadInviteForms();y((await SF.filterDemoRows(NF.applyInviteForms(O))).filter(q=>q.publisherId===a.id)),R(!1)',
   },
   {
     name: '33 管理台邀请码列表合并邀请码形式',
@@ -141,20 +141,33 @@ export const PATCHES = [
     replace: '',
   },
   {
+    name: '40 通知中心过滤演示数据',
+    find: 'const fe=await ma(!1);fe?(x(fe),re(""),he(Date.now()))',
+    replace: 'const fe=await ma(!1);fe?(x(await SF.filterDemoRows(fe)),re(""),he(Date.now()))',
+  },
+  {
+    name: '41 活动页过滤演示数据',
+    find: 'const L=await wc();if(!S)return;const V=L.filter(M=>M.enabled),b=await Promise.all(V.map(async M=>({project:M,codes:await pa(M.id)??[]})))',
+    replace: 'const L=await SF.filterDemoRows(await wc());if(!S)return;const V=L.filter(M=>M.enabled),b=await Promise.all(V.map(async M=>({project:M,codes:await SF.filterDemoRows(await pa(M.id)??[])})))',
+  },
+  {
+    name: '42 管理台各列表过滤演示数据',
+    find: 'F?R(F):st.push("统计"),Ce?L(Ce):st.push("用户列表"),Ct?b(Ct):st.push("邀请码列表"),Pn?Y(Pn):st.push("分类列表"),An?ze(An):st.push("活动列表"),Mn?J(Mn):st.push("通知列表")',
+    replace: 'F?R(F):st.push("统计"),Ce?L(await SF.filterDemoRows(Ce)):st.push("用户列表"),Ct?b(await SF.filterDemoRows(Ct)):st.push("邀请码列表"),Pn?Y(await SF.filterDemoRows(Pn)):st.push("分类列表"),An?ze(await SF.filterDemoRows(An)):st.push("活动列表"),Mn?J(await SF.filterDemoRows(Mn)):st.push("通知列表")',
+  },
+  {
     name: '38 管理台移除活动码管理弹窗（入口已下线）',
     find: ',se?i.jsx(up,{activity:se,onClose:()=>oe(null),onChanged:()=>void Ie(!1)}):null',
     replace: '',
   },  {
     // 「我的」页面的入口栅格：通知中心 / 我的发布 / 管理台 在同一个 children 数组里，
-    // 四个新入口插在数组末尾，PC 端才会和其它入口一起平铺。
-    name: '27 我的页面增加「关于 / 隐私协议 / 使用须知 / 服务条款」入口',
+    // 「关于本站」插在数组末尾，PC 端才会和其它入口一起平铺。
+    // 隐私协议 / 使用须知 / 服务条款不单独占入口，从「关于本站」页里进入。
+    name: '27 我的页面增加「关于本站」入口',
     find: 'accent:!0}):null]})',
     replace:
       'accent:!0}):null,' +
-      'i.jsx(SF.ProfileLegalEntry,{kind:"about"}),' +
-      'i.jsx(SF.ProfileLegalEntry,{kind:"privacy"}),' +
-      'i.jsx(SF.ProfileLegalEntry,{kind:"usage"}),' +
-      'i.jsx(SF.ProfileLegalEntry,{kind:"terms"})' +
+      'i.jsx(SF.ProfileLegalEntry,{kind:"about"})' +
       ']})',
   },
   {

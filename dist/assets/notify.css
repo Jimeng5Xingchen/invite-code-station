@@ -142,6 +142,12 @@
   background: rgba(6, 95, 70, 0.2);
 }
 
+/* 协议 / 关于页正文：保留换行分段 */
+.nf-doc {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* 可折叠行的箭头 */
 .nf-caret {
   display: inline-block;

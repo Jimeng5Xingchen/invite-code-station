@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 const OUT = '/workspace/docs/screenshots';
 
@@ -10,6 +11,7 @@ const OUT = '/workspace/docs/screenshots';
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
     await page.waitForTimeout(2200);
+  await enableDemo(page);
     await page.getByTestId('tab-profile').click(); await page.waitForTimeout(900);
     await page.getByTestId('profile-admin-entry').click(); await page.waitForTimeout(1400);
     const tabs = await page.locator('[data-testid^="admin-tab-"]').allTextContents();

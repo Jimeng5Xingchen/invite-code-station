@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
 (async () => {
@@ -17,6 +18,7 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
   await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
   await page.waitForTimeout(2200);
+  await enableDemo(page);
 
   console.log('A. 我的 → 通知中心');
   await page.getByTestId('tab-profile').click();

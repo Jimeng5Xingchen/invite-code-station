@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -7,6 +8,7 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
   await page.waitForTimeout(2200);
+  await enableDemo(page);
   // 站点初始化 + 开启邮件通道 + 绑定邮箱
   await page.evaluate(async () => {
     const site = await import('/preview/assets/site.js');

@@ -24,18 +24,181 @@ function h(type, props) {
   }
   return rawJsx(type, next);
 }
+const AGREEMENT_META = {
+  privacy: {
+    key: "privacy",
+    label: "\u9690\u79C1\u534F\u8BAE",
+    desc: "\u6211\u4EEC\u5982\u4F55\u6536\u96C6\u4E0E\u4F7F\u7528\u4F60\u7684\u4FE1\u606F",
+    template: [
+      "\u4E00\u3001\u6211\u4EEC\u6536\u96C6\u7684\u4FE1\u606F",
+      "\u5F53\u4F60\u6CE8\u518C\u8D26\u53F7\u65F6\uFF0C\u6211\u4EEC\u4F1A\u4FDD\u5B58\u4F60\u7684\u7528\u6237\u540D\u3001\u90AE\u7BB1\u4E0E\u6CE8\u518C\u65F6\u95F4\uFF1B\u4F60\u53D1\u5E03\u7684\u9080\u8BF7\u7801\u4F1A\u5173\u8054\u5230\u8BE5\u8D26\u53F7\u3002",
+      "",
+      "\u4E8C\u3001\u4FE1\u606F\u7684\u7528\u9014",
+      "\u4E0A\u8FF0\u4FE1\u606F\u4EC5\u7528\u4E8E\u8D26\u53F7\u767B\u5F55\u3001\u9080\u8BF7\u7801\u5F52\u5C5E\u5224\u5B9A\u4E0E\u7AD9\u5185\u901A\u77E5\uFF0C\u4E0D\u4F1A\u51FA\u552E\uFF0C\u4E5F\u4E0D\u4F1A\u5206\u4EAB\u7ED9\u7B2C\u4E09\u65B9\u3002",
+      "",
+      "\u4E09\u3001\u4F60\u7684\u63A7\u5236\u6743",
+      "\u4F60\u53EF\u4EE5\u5728\u300C\u7528\u6237\u8BBE\u7F6E\u300D\u4E2D\u4FEE\u6539\u6635\u79F0\u4E0E\u7B80\u4ECB\uFF0C\u4E5F\u53EF\u4EE5\u6CE8\u9500\u8D26\u53F7\uFF1B\u90AE\u4EF6\u901A\u77E5\u8BA2\u9605\u53EF\u968F\u65F6\u5173\u95ED\u3002",
+      "",
+      "\u56DB\u3001\u8054\u7CFB\u65B9\u5F0F",
+      "\u5982\u5BF9\u9690\u79C1\u5904\u7406\u6709\u7591\u95EE\uFF0C\u8BF7\u901A\u8FC7\u7AD9\u70B9\u8054\u7CFB\u65B9\u5F0F\u4E0E\u6211\u4EEC\u8054\u7CFB\u3002"
+    ].join("\n")
+  },
+  usage: {
+    key: "usage",
+    label: "\u4F7F\u7528\u987B\u77E5",
+    desc: "\u53D1\u5E03\u4E0E\u4F7F\u7528\u9080\u8BF7\u7801\u7684\u6CE8\u610F\u4E8B\u9879",
+    template: [
+      "\u4E00\u3001\u53D1\u5E03\u987B\u77E5",
+      "\u8BF7\u52FF\u53D1\u5E03\u8FDD\u6CD5\u8FDD\u89C4\u3001\u6B3A\u8BC8\u3001\u4FB5\u6743\u6216\u542B\u6709\u5BB3\u4FE1\u606F\u7684\u9080\u8BF7\u7801\u4E0E\u94FE\u63A5\u3002",
+      "",
+      "\u4E8C\u3001\u4F7F\u7528\u987B\u77E5",
+      "\u9080\u8BF7\u7801\u7684\u6709\u6548\u671F\u3001\u9650\u7528\u6B21\u6570\u4EE5\u5361\u7247\u4E0A\u6807\u6CE8\u4E3A\u51C6\uFF1B\u8FC7\u671F\u6216\u8FBE\u5230\u4E0A\u9650\u540E\u4E0D\u518D\u5C55\u793A\u4E0E\u590D\u5236\u3002",
+      "",
+      "\u4E09\u3001\u8D26\u53F7\u5B89\u5168",
+      "\u8BF7\u59A5\u5584\u4FDD\u7BA1\u8D26\u53F7\u4E0E\u5BC6\u7801\uFF1B\u4E0D\u8981\u5728\u516C\u5171\u8BBE\u5907\u4E0A\u767B\u5F55\u540E\u5FD8\u8BB0\u9000\u51FA\u3002",
+      "",
+      "\u56DB\u3001\u8FDD\u89C4\u5904\u7406",
+      "\u8FDD\u53CD\u53D1\u5E03\u987B\u77E5\u7684\u53D1\u5E03\u5185\u5BB9\u4F1A\u88AB\u79FB\u9664\uFF0C\u76F8\u5173\u8D26\u53F7\u53EF\u80FD\u88AB\u5C01\u7981\u3002"
+    ].join("\n")
+  },
+  terms: {
+    key: "terms",
+    label: "\u670D\u52A1\u6761\u6B3E",
+    desc: "\u4F7F\u7528\u672C\u7AD9\u670D\u52A1\u9700\u9075\u5B88\u7684\u6761\u6B3E",
+    template: [
+      "\u4E00\u3001\u670D\u52A1\u8BF4\u660E",
+      "\u672C\u7AD9\u63D0\u4F9B\u9080\u8BF7\u7801\u7684\u53D1\u5E03\u3001\u5C55\u793A\u4E0E\u590D\u5236\u529F\u80FD\uFF0C\u4E0D\u4EE3\u53D1\u4EFB\u4F55\u5956\u52B1\u3002",
+      "",
+      "\u4E8C\u3001\u7528\u6237\u8D23\u4EFB",
+      "\u7528\u6237\u5BF9\u81EA\u8EAB\u53D1\u5E03\u7684\u5185\u5BB9\u8D1F\u8D23\uFF0C\u5E76\u540C\u610F\u672C\u7AD9\u4F9D\u636E\u9690\u79C1\u534F\u8BAE\u5904\u7406\u5176\u8D26\u53F7\u4FE1\u606F\u3002",
+      "",
+      "\u4E09\u3001\u534F\u8BAE\u53D8\u66F4",
+      "\u672C\u6761\u6B3E\u53EF\u80FD\u968F\u529F\u80FD\u8C03\u6574\u800C\u66F4\u65B0\uFF0C\u66F4\u65B0\u540E\u7684\u7248\u672C\u4E0E\u751F\u6548\u65F6\u95F4\u4F1A\u5728\u672C\u9875\u6807\u6CE8\u3002",
+      "",
+      "\u56DB\u3001\u7EC8\u6B62\u670D\u52A1",
+      "\u8FDD\u53CD\u4F7F\u7528\u987B\u77E5\u7684\u8D26\u53F7\u5C06\u88AB\u9650\u5236\u4F7F\u7528\u6216\u5C01\u7981\u3002"
+    ].join("\n")
+  }
+};
+const AGREEMENT_KEYS = ["privacy", "usage", "terms"];
 const DEFAULT_SITE = {
   siteName: "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9",
   siteLogo: "",
   siteIntro: "\u53D1\u5E03\u4F60\u624B\u4E2D\u7684\u9080\u8BF7\u7801\uFF0C\u4E5F\u8BA9\u522B\u4EBA\u5206\u4EAB\u7ED9\u4F60\u3002",
-  siteIntroImage: "",
   showSiteBar: true,
   showIntroOnLogin: true,
   emailWhitelist: [],
   emailWhitelistOnly: false,
+  aboutEnabled: true,
+  aboutContent: "",
+  aboutContact: "",
+  // 演示模式：开启才展示内置的示例数据，默认关闭
+  demoMode: false,
+  agreements: {},
   initialized: false,
   updatedAt: 0
 };
+function defaultAgreement(key) {
+  const meta = AGREEMENT_META[key];
+  return {
+    enabled: true,
+    content: meta ? meta.template : "",
+    version: "1.0",
+    updatedAt: 0,
+    history: []
+  };
+}
+function normalizeSite(doc) {
+  const base = { ...DEFAULT_SITE, ...doc || {} };
+  const saved = doc && doc.agreements || {};
+  const agreements = {};
+  for (const key of AGREEMENT_KEYS) {
+    const item = saved[key] || {};
+    agreements[key] = {
+      ...defaultAgreement(key),
+      ...item,
+      history: Array.isArray(item.history) ? item.history.slice(-10) : []
+    };
+  }
+  base.agreements = agreements;
+  return base;
+}
+const DEMO_RECORD_IDS = [
+  "u-admin",
+  "u-lin",
+  "u-qi",
+  "c-1",
+  "c-2",
+  "i-1",
+  "i-2",
+  "i-3",
+  "i-4",
+  "i-5",
+  "a-1",
+  "ac-1",
+  "ac-2",
+  "nt-1",
+  "nt-2"
+];
+const DEMO_ID_SET = new Set(DEMO_RECORD_IDS);
+function isDemoRecord(id) {
+  const key = String(id || "");
+  if (DEMO_ID_SET.has(key)) return true;
+  const prefix = "ntf-expiry-";
+  if (key.indexOf(prefix) === 0) return DEMO_ID_SET.has(key.slice(prefix.length));
+  return false;
+}
+async function filterDemoRows(rows) {
+  if (!Array.isArray(rows)) return rows;
+  const s = await loadSiteSettings();
+  if (s.demoMode) return rows;
+  return rows.filter((row) => !isDemoRecord(row && row.id));
+}
+async function demoSqlFilter() {
+  const s = await loadSiteSettings();
+  const on = !!s.demoMode;
+  return { on, binds: on ? [] : DEMO_RECORD_IDS.slice() };
+}
+let siteCache = null;
+let siteCacheStamp = 0;
+const siteListeners = [];
+function notifySite(value) {
+  siteCache = value;
+  siteCacheStamp = Date.now();
+  siteListeners.slice().forEach((fn) => fn(value));
+}
+async function loadSiteSettings(force) {
+  if (!force && siteCache && Date.now() - siteCacheStamp < 2e3) return siteCache;
+  const value = await getSiteSettings();
+  notifySite(value);
+  return value;
+}
+function fmtDate(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function withAgreementUpdates(current, origin) {
+  const next = { ...current, agreements: { ...current.agreements || {} } };
+  for (const key of AGREEMENT_KEYS) {
+    const item = current.agreements[key] || defaultAgreement(key);
+    const old = origin && origin.agreements && origin.agreements[key] || {};
+    const changed = String(item.content || "") !== String(old.content || "");
+    const version = String(item.version || "").trim() || old.version || "1.0";
+    const history = Array.isArray(old.history) ? old.history.slice() : [];
+    if (changed) {
+      history.push({ version, updatedAt: now() });
+    }
+    next.agreements[key] = {
+      ...item,
+      version,
+      updatedAt: changed ? now() : old.updatedAt || 0,
+      history: history.slice(-10)
+    };
+  }
+  return next;
+}
 const OTP_TTL = 5 * 60 * 1e3;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_PURPOSES = {
@@ -66,9 +229,9 @@ async function getSiteSettings() {
   const store = await getStore();
   try {
     const doc = await store.get(SCOPE.SETTINGS, "site");
-    return { ...DEFAULT_SITE, ...doc || {} };
+    return normalizeSite(doc);
   } catch (e) {
-    return { ...DEFAULT_SITE };
+    return normalizeSite(null);
   }
 }
 async function saveSiteSettings(patch) {
@@ -77,6 +240,7 @@ async function saveSiteSettings(patch) {
   const next = { ...current, ...patch, updatedAt: now() };
   delete next.id;
   await store.put(SCOPE.SETTINGS, "site", next);
+  notifySite(normalizeSite(next));
   return next;
 }
 async function isSiteInitialized() {
@@ -435,15 +599,7 @@ function SiteBrand({ variant, site }) {
       "data-testid": "site-name"
     },
     s.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"
-  ), s.siteIntro && (hero ? s.showIntroOnLogin !== false : true) ? /* @__PURE__ */ h("p", { className: "mt-2 text-[14px] leading-relaxed text-neutral-500", "data-testid": "site-intro" }, s.siteIntro) : null, hero && s.siteIntroImage ? /* @__PURE__ */ h(
-    "img",
-    {
-      src: s.siteIntroImage,
-      alt: "\u7AD9\u70B9\u4ECB\u7ECD",
-      className: "mt-4 w-full rounded-2xl object-cover",
-      "data-testid": "site-intro-image"
-    }
-  ) : null);
+  ), s.siteIntro && (hero ? s.showIntroOnLogin !== false : true) ? /* @__PURE__ */ h("p", { className: "mt-2 text-[14px] leading-relaxed text-neutral-500", "data-testid": "site-intro" }, s.siteIntro) : null);
 }
 function SiteBar() {
   const [settings, setSettings] = React.useState(null);
@@ -453,7 +609,7 @@ function SiteBar() {
   if (!settings) return null;
   if (settings.showSiteBar === false) return null;
   if (!settings.siteName && !settings.siteLogo) return null;
-  return /* @__PURE__ */ h("div", { className: "nf-sitebar mb-4 flex items-center gap-2.5", "data-testid": "site-bar" }, settings.siteLogo ? /* @__PURE__ */ h("img", { src: settings.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[13px] font-medium text-white" }, (settings.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("p", { className: "min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900" }, settings.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"));
+  return /* @__PURE__ */ h("div", { className: "nf-sitebar mb-4 flex items-center gap-2.5", "data-testid": "site-bar" }, settings.siteLogo ? /* @__PURE__ */ h("img", { src: settings.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[13px] font-medium text-white" }, (settings.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("p", { className: "min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900" }, settings.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), settings.demoMode ? /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral shrink-0", "data-testid": "site-demo-badge" }, "\u6F14\u793A") : null);
 }
 function AppBar({ tabs, active, onSelect, icon, onSearch }) {
   const [site, setSite] = React.useState(null);
@@ -478,7 +634,7 @@ function AppBar({ tabs, active, onSelect, icon, onSearch }) {
       className: "nf-appbar tabbar-safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200/70 bg-white/95 backdrop-blur",
       "data-testid": "tabbar"
     },
-    /* @__PURE__ */ h("div", { className: "nf-appbar-inner mx-auto flex max-w-[420px] items-stretch justify-around px-2 pt-1.5" }, /* @__PURE__ */ h("div", { className: "nf-appbar-left" }, site && (site.siteName || site.siteLogo) ? /* @__PURE__ */ h("span", { className: "nf-appbar-site flex min-w-0 items-center gap-2", "data-testid": "appbar-site" }, site.siteLogo ? /* @__PURE__ */ h("img", { src: site.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[12px] font-medium text-white" }, (site.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("span", { className: "truncate text-[14px] font-semibold text-neutral-900" }, site.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9")) : null, searchOpen ? /* @__PURE__ */ h("span", { className: "nf-appbar-searchbox" }, /* @__PURE__ */ h(
+    /* @__PURE__ */ h("div", { className: "nf-appbar-inner mx-auto flex max-w-[420px] items-stretch justify-around px-2 pt-1.5" }, /* @__PURE__ */ h("div", { className: "nf-appbar-left" }, site && (site.siteName || site.siteLogo) ? /* @__PURE__ */ h("span", { className: "nf-appbar-site flex min-w-0 items-center gap-2", "data-testid": "appbar-site" }, site.siteLogo ? /* @__PURE__ */ h("img", { src: site.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[12px] font-medium text-white" }, (site.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("span", { className: "truncate text-[14px] font-semibold text-neutral-900" }, site.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), site.demoMode ? /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral shrink-0", "data-testid": "appbar-demo-badge" }, "\u6F14\u793A") : null) : null, searchOpen ? /* @__PURE__ */ h("span", { className: "nf-appbar-searchbox" }, /* @__PURE__ */ h(
       "svg",
       {
         width: "16",
@@ -578,7 +734,7 @@ function num(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
-function loadOverview() {
+async function loadOverview() {
   const dayMs = 864e5;
   const bucket = (rows) => {
     const days = 7;
@@ -599,14 +755,21 @@ function loadOverview() {
     const p = (n) => `${n}`.padStart(2, "0");
     labels.push(`${p(d.getMonth() + 1)}-${p(d.getDate())}`);
   }
+  const demo = await demoSqlFilter();
+  const ex = demo.on ? "" : ` AND id NOT IN (${demo.binds.map(() => "?").join(",")})`;
+  const binds = demo.on ? [] : demo.binds;
+  const trend = (table) => sqlQuery(
+    `SELECT created_at FROM ${table} WHERE 1=1${ex} ORDER BY created_at DESC LIMIT 500`,
+    binds
+  );
   return Promise.all([
-    sqlQuery("SELECT COUNT(*) AS total FROM users", []),
-    sqlQuery("SELECT COUNT(*) AS total, SUM(copy_count) AS copies FROM invites", []),
-    sqlQuery("SELECT COUNT(*) AS total FROM notifications", []),
-    sqlQuery("SELECT COUNT(*) AS total FROM categories", []),
-    sqlQuery("SELECT created_at FROM invites ORDER BY created_at DESC LIMIT 500", []),
-    sqlQuery("SELECT created_at FROM notifications ORDER BY created_at DESC LIMIT 500", []),
-    sqlQuery("SELECT created_at FROM users ORDER BY created_at DESC LIMIT 500", [])
+    sqlQuery(`SELECT COUNT(*) AS total FROM users WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total, SUM(copy_count) AS copies FROM invites WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total FROM notifications WHERE 1=1${ex}`, binds),
+    sqlQuery(`SELECT COUNT(*) AS total FROM categories WHERE 1=1${ex}`, binds),
+    trend("invites"),
+    trend("notifications"),
+    trend("users")
   ]).then(([users, invites, notices, cats, inviteRows, noticeRows, userRows]) => {
     const u = users && users.data && users.data[0];
     const i = invites && invites.data && invites.data[0];
@@ -1283,16 +1446,7 @@ function OnboardingWizard({ onDone, mode }) {
       onChange: (v) => setSiteField({ siteLogo: v }),
       testId: "wizard-logo"
     }
-  ), /* @__PURE__ */ h("div", { className: "mt-4" }, /* @__PURE__ */ h(
-    ImagePicker,
-    {
-      label: "\u7AD9\u70B9\u4ECB\u7ECD\u914D\u56FE",
-      value: site.siteIntroImage,
-      onChange: (v) => setSiteField({ siteIntroImage: v }),
-      testId: "wizard-intro-image",
-      ratio: "h-20 w-32"
-    }
-  )))) : null, step === 1 ? /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex flex-col gap-3" }, /* @__PURE__ */ h(
+  ))) : null, step === 1 ? /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex flex-col gap-3" }, /* @__PURE__ */ h(
     UI.Input,
     {
       label: "\u7BA1\u7406\u5458\u7528\u6237\u540D",
@@ -1764,11 +1918,15 @@ function AdminSitePanel() {
   const toastCtx = useToast();
   const toast = toastCtx.show;
   const [site, setSite] = React.useState(null);
+  const [origin, setOrigin] = React.useState(null);
   const [saving, setSaving] = React.useState(false);
   const [wizard, setWizard] = React.useState(false);
   const [wlInput, setWlInput] = React.useState("");
   React.useEffect(() => {
-    getSiteSettings().then(setSite);
+    getSiteSettings().then((s) => {
+      setSite(s);
+      setOrigin(s);
+    });
   }, []);
   if (!site) {
     return /* @__PURE__ */ h("div", { className: "mt-4 flex flex-col gap-3" }, /* @__PURE__ */ h("div", { className: "h-20 animate-pulse rounded-2xl bg-neutral-100" }));
@@ -1790,7 +1948,10 @@ function AdminSitePanel() {
   };
   const save = async () => {
     setSaving(true);
-    await saveSiteSettings(site);
+    const next = withAgreementUpdates(site, origin);
+    await saveSiteSettings(next);
+    setSite(next);
+    setOrigin(next);
     setSaving(false);
     if (toast) toast("\u7AD9\u70B9\u8BBE\u7F6E\u5DF2\u4FDD\u5B58");
   };
@@ -1820,16 +1981,16 @@ function AdminSitePanel() {
       onChange: (v) => set({ siteLogo: v }),
       testId: "site-logo"
     }
-  )), /* @__PURE__ */ h("div", { className: "mt-4" }, /* @__PURE__ */ h(
-    ImagePicker,
-    {
-      label: "\u7AD9\u70B9\u4ECB\u7ECD\u914D\u56FE",
-      value: site.siteIntroImage,
-      onChange: (v) => set({ siteIntroImage: v }),
-      testId: "site-intro-image",
-      ratio: "h-20 w-32"
-    }
   ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u663E\u793A\u5F00\u5173"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, /* @__PURE__ */ h(
+    Switch,
+    {
+      label: "\u6F14\u793A\u6A21\u5F0F",
+      hint: "\u5F00\u542F\u540E\u5C55\u793A\u5185\u7F6E\u7684\u793A\u4F8B\u6570\u636E\uFF08\u793A\u4F8B\u7528\u6237 / \u9080\u8BF7\u7801 / \u6D3B\u52A8 / \u901A\u77E5\uFF09\uFF1B\u5173\u95ED\u540E\u793A\u4F8B\u6570\u636E\u4E0D\u51FA\u73B0\u5728\u5404\u4E2A\u5217\u8868\u4E0E\u7EDF\u8BA1\u91CC",
+      checked: site.demoMode === true,
+      onChange: (v) => set({ demoMode: v }),
+      testId: "site-demo-mode"
+    }
+  ), /* @__PURE__ */ h(
     Switch,
     {
       label: "\u7801\u5E93\u9875\u663E\u793A\u7AD9\u70B9\u4FE1\u606F\u6761",
@@ -1847,7 +2008,82 @@ function AdminSitePanel() {
       onChange: (v) => set({ showIntroOnLogin: v }),
       testId: "site-show-intro"
     }
-  ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u90AE\u7BB1\u767D\u540D\u5355"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u4EE5 @ \u5F00\u5934\u6309\u540E\u7F00\u5339\u914D\uFF08\u5982 @company.com\uFF09\uFF1B\u5426\u5219\u6309\u5B8C\u6574\u5730\u5740\u7CBE\u786E\u5339\u914D\uFF0C \u53EF\u5305\u542B + \u7B49\u7279\u6B8A\u7B26\u53F7\uFF08\u5982 user+tag@example.com\uFF09\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex items-end gap-2" }, /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h(
+  ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u5173\u4E8E\u9875"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u300C\u6211\u7684\u300D\u9875\u9762\u91CC\u7684\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u5165\u53E3\u3002\u5173\u95ED\u540E\u8BE5\u5165\u53E3\u4E0D\u518D\u663E\u793A\uFF0C\u534F\u8BAE\u5165\u53E3\u7531\u5404\u81EA\u7684\u5F00\u5173\u63A7\u5236\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, /* @__PURE__ */ h(
+    Switch,
+    {
+      label: "\u5728\u300C\u6211\u7684\u300D\u4E2D\u663E\u793A\u5173\u4E8E\u9875",
+      hint: "\u5173\u95ED\u540E\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u5165\u53E3\u4E0D\u518D\u663E\u793A\uFF1B\u4E09\u4E2A\u534F\u8BAE\u5404\u6709\u72EC\u7ACB\u5F00\u5173",
+      checked: site.aboutEnabled !== false,
+      onChange: (v) => set({ aboutEnabled: v }),
+      testId: "site-about-enabled"
+    }
+  ), /* @__PURE__ */ h(
+    UI.Textarea,
+    {
+      label: "\u5173\u4E8E\u9875\u8865\u5145\u8BF4\u660E",
+      value: site.aboutContent,
+      onChange: (v) => set({ aboutContent: v }),
+      placeholder: "\u4F8B\u5982\uFF1A\u672C\u7AD9\u53EA\u505A\u9080\u8BF7\u7801\u7684\u53D1\u5E03\u4E0E\u5C55\u793A\uFF0C\u4E0D\u4EE3\u53D1\u4EFB\u4F55\u5956\u52B1\u3002",
+      testId: "site-about-content"
+    }
+  ), /* @__PURE__ */ h(
+    UI.Input,
+    {
+      label: "\u8054\u7CFB\u65B9\u5F0F",
+      value: site.aboutContact,
+      onChange: (v) => set({ aboutContact: v }),
+      placeholder: "\u90AE\u7BB1\u6216\u5FAE\u4FE1\uFF0C\u9009\u586B",
+      testId: "site-about-contact"
+    }
+  ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u9690\u79C1\u534F\u8BAE\u3001\u4F7F\u7528\u987B\u77E5\u3001\u670D\u52A1\u6761\u6B3E\u7684\u6B63\u6587\u4E0E\u7248\u672C\u5728\u8FD9\u91CC\u7EF4\u62A4\u3002\u6B63\u6587\u6539\u52A8\u5E76\u4FDD\u5B58\u540E\uFF0C \u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\u91CC\u7684\u5BF9\u5E94\u534F\u8BAE\u7ACB\u5373\u663E\u793A\u65B0\u5185\u5BB9\uFF0C\u5E76\u81EA\u52A8\u8BB0\u5F55\u65B0\u7684\u66F4\u65B0\u65F6\u95F4\u4E0E\u7248\u672C\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, AGREEMENT_KEYS.map((key) => {
+    const item = site.agreements[key] || defaultAgreement(key);
+    const patchAgreement = (patch) => set({
+      agreements: {
+        ...site.agreements,
+        [key]: { ...item, ...patch }
+      }
+    });
+    return /* @__PURE__ */ h(
+      "div",
+      {
+        key,
+        className: "rounded-xl border border-neutral-100 bg-neutral-50 p-3",
+        "data-testid": `site-agreement-${key}`
+      },
+      /* @__PURE__ */ h(
+        Switch,
+        {
+          label: AGREEMENT_META[key].label,
+          hint: `\u5728\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\u4E2D\u53D1\u5E03\u300C${AGREEMENT_META[key].label}\u300D`,
+          checked: item.enabled !== false,
+          onChange: (v) => patchAgreement({ enabled: v }),
+          testId: `site-agreement-${key}-enabled`
+        }
+      ),
+      /* @__PURE__ */ h("div", { className: "mt-3" }, /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u7248\u672C\u53F7",
+          value: item.version,
+          onChange: (v) => patchAgreement({ version: v }),
+          placeholder: "1.0",
+          testId: `site-agreement-${key}-version`
+        }
+      )),
+      /* @__PURE__ */ h("div", { className: "mt-3" }, /* @__PURE__ */ h(
+        UI.Textarea,
+        {
+          label: "\u534F\u8BAE\u6B63\u6587",
+          value: item.content,
+          onChange: (v) => patchAgreement({ content: v }),
+          placeholder: "\u652F\u6301\u6362\u884C\u5206\u6BB5",
+          testId: `site-agreement-${key}-content`
+        }
+      )),
+      /* @__PURE__ */ h("p", { className: "mt-2 text-[12px] text-neutral-400" }, item.updatedAt ? `\u6700\u8FD1\u66F4\u65B0\uFF1A${fmtDate(item.updatedAt)}` : "\u5C1A\u672A\u4FEE\u6539\u8FC7\u5185\u5BB9"),
+      item.history && item.history.length ? /* @__PURE__ */ h("div", { className: "mt-1 flex flex-col gap-1" }, item.history.slice().reverse().map((entry, i) => /* @__PURE__ */ h("p", { key: `${entry.updatedAt}-${i}`, className: "text-[12px] text-neutral-400" }, "v", entry.version, " \xB7 ", fmtDate(entry.updatedAt), " \u66F4\u65B0"))) : null
+    );
+  }))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u90AE\u7BB1\u767D\u540D\u5355"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u4EE5 @ \u5F00\u5934\u6309\u540E\u7F00\u5339\u914D\uFF08\u5982 @company.com\uFF09\uFF1B\u5426\u5219\u6309\u5B8C\u6574\u5730\u5740\u7CBE\u786E\u5339\u914D\uFF0C \u53EF\u5305\u542B + \u7B49\u7279\u6B8A\u7B26\u53F7\uFF08\u5982 user+tag@example.com\uFF09\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex items-end gap-2" }, /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h(
     UI.Input,
     {
       label: "\u65B0\u589E\u767D\u540D\u5355\u9879",
@@ -1904,6 +2140,321 @@ function AdminSitePanel() {
     }
   ) : null);
 }
+let legalPage = null;
+const legalListeners = [];
+function setLegalPage(key) {
+  legalPage = key || null;
+  legalListeners.slice().forEach((fn) => fn(legalPage));
+}
+function openLegalPage(key) {
+  setLegalPage(key);
+}
+function legalIcon(kind) {
+  const d = {
+    about: "M12 16v-4M12 8h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+    privacy: "M12 3 4 6v6c0 4.4 3.1 8.2 8 9 4.9-.8 8-4.6 8-9V6l-8-3Z",
+    usage: "M12 8v5M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
+    terms: "M7 3h7l5 5v13H7V3ZM14 3v5h5M10 13h6M10 17h6"
+  };
+  return /* @__PURE__ */ h(
+    "svg",
+    {
+      width: "20",
+      height: "20",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.8",
+      strokeLinecap: "round",
+      strokeLinejoin: "round"
+    },
+    /* @__PURE__ */ h("path", { d: d[kind] || d.about })
+  );
+}
+function EntryCard({ icon, iconBg, iconColor, title, desc, onClick, testId }) {
+  return /* @__PURE__ */ h(
+    "button",
+    {
+      type: "button",
+      onClick,
+      "data-testid": testId,
+      className: "flex w-full items-center gap-3 rounded-2xl border border-neutral-100 bg-white p-4 text-left shadow-sm transition-colors hover:bg-neutral-50"
+    },
+    /* @__PURE__ */ h(
+      "span",
+      {
+        className: `flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconBg} ${iconColor}`
+      },
+      icon
+    ),
+    /* @__PURE__ */ h("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("span", { className: "block text-[15px] font-semibold text-neutral-900" }, title), /* @__PURE__ */ h("span", { className: "block truncate text-[12px] text-neutral-500" }, desc)),
+    /* @__PURE__ */ h(
+      "svg",
+      {
+        width: "16",
+        height: "16",
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "#A8A29E",
+        strokeWidth: "2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round"
+      },
+      /* @__PURE__ */ h("path", { d: "m9 18 6-6-6-6" })
+    )
+  );
+}
+function LegalOverlay({ page, onClose }) {
+  const [site, setSite] = React.useState(siteCache);
+  React.useEffect(() => {
+    const fn = (value) => setSite(value);
+    siteListeners.push(fn);
+    loadSiteSettings().then(fn);
+    return () => {
+      const i = siteListeners.indexOf(fn);
+      if (i >= 0) siteListeners.splice(i, 1);
+    };
+  }, []);
+  const s = site || DEFAULT_SITE;
+  const meta = AGREEMENT_META[page] || null;
+  const item = page !== "about" ? s.agreements[page] : null;
+  return /* @__PURE__ */ h(
+    "div",
+    {
+      className: "page-safe-top fixed inset-0 z-[90] overflow-y-auto bg-[#F7F5F1] px-5 pb-16",
+      "data-testid": `legal-page-${page}`
+    },
+    /* @__PURE__ */ h("div", { className: "mb-4 flex items-center gap-3" }, /* @__PURE__ */ h(
+      "button",
+      {
+        type: "button",
+        onClick: onClose,
+        "data-testid": "legal-back",
+        "aria-label": "\u8FD4\u56DE",
+        className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600"
+      },
+      /* @__PURE__ */ h(
+        "svg",
+        {
+          width: "16",
+          height: "16",
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "2",
+          strokeLinecap: "round",
+          strokeLinejoin: "round"
+        },
+        /* @__PURE__ */ h("path", { d: "M19 12H5M12 19l-7-7 7-7" })
+      )
+    ), /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("p", { className: "text-[13px] font-medium tracking-wide text-emerald-800" }, page === "about" ? "ABOUT" : "LEGAL"), /* @__PURE__ */ h("h1", { className: "mt-0.5 text-[22px] font-semibold text-neutral-900" }, page === "about" ? "\u5173\u4E8E\u672C\u7AD9" : meta ? meta.label : ""))),
+    page === "about" ? /* @__PURE__ */ h("div", { className: "flex flex-col gap-3", "data-testid": "legal-about" }, /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-3" }, s.siteLogo ? /* @__PURE__ */ h("img", { src: s.siteLogo, alt: "", className: "h-11 w-11 shrink-0 rounded-xl object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-[16px] font-semibold text-white" }, (s.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("p", { className: "truncate text-[15px] font-semibold text-neutral-900" }, s.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), /* @__PURE__ */ h("p", { className: "mt-0.5 text-[12px] text-neutral-400" }, "\u5E94\u7528\u7248\u672C v15"))), s.siteIntro ? /* @__PURE__ */ h("p", { className: "mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-intro" }, s.siteIntro) : null, s.aboutContent ? /* @__PURE__ */ h("p", { className: "nf-doc mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-content" }, s.aboutContent) : null, s.aboutContact ? /* @__PURE__ */ h("p", { className: "mt-3 text-[12px] text-neutral-400", "data-testid": "legal-about-contact" }, "\u8054\u7CFB\u65B9\u5F0F\uFF1A", s.aboutContact) : null), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[14px] font-medium text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-2" }, AGREEMENT_KEYS.map((key) => {
+      const a = s.agreements[key];
+      if (!a || a.enabled === false) return null;
+      return /* @__PURE__ */ h(
+        "button",
+        {
+          key,
+          type: "button",
+          onClick: () => setLegalPage(key),
+          "data-testid": `legal-go-${key}`,
+          className: "flex items-center justify-between gap-3 rounded-xl border border-neutral-100 bg-white px-3.5 py-3 text-left transition-colors hover:bg-neutral-50"
+        },
+        /* @__PURE__ */ h("span", { className: "min-w-0" }, /* @__PURE__ */ h("span", { className: "block text-[14px] font-medium text-neutral-900" }, AGREEMENT_META[key].label), /* @__PURE__ */ h("span", { className: "block text-[12px] text-neutral-400" }, a.updatedAt ? `v${a.version || "1.0"} \xB7 ${fmtDate(a.updatedAt)} \u66F4\u65B0` : `v${a.version || "1.0"} \xB7 \u5C1A\u672A\u66F4\u65B0`)),
+        /* @__PURE__ */ h(
+          "svg",
+          {
+            width: "16",
+            height: "16",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "#A8A29E",
+            strokeWidth: "2",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          },
+          /* @__PURE__ */ h("path", { d: "m9 18 6-6-6-6" })
+        )
+      );
+    }), !AGREEMENT_KEYS.some((key) => s.agreements[key] && s.agreements[key].enabled !== false) ? /* @__PURE__ */ h("p", { className: "text-[12px] text-neutral-400" }, "\u6682\u672A\u53D1\u5E03\u4EFB\u4F55\u534F\u8BAE") : null))) : /* @__PURE__ */ h("div", { className: "flex flex-col gap-3", "data-testid": `legal-doc-${page}` }, /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ h("p", { className: "text-[14px] font-medium text-neutral-900" }, meta ? meta.label : ""), /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral" }, "v", item && item.version ? item.version : "1.0")), item && item.updatedAt ? /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] text-neutral-400", "data-testid": `legal-updated-${page}` }, "\u6700\u8FD1\u66F4\u65B0\uFF1A", fmtDate(item.updatedAt)) : null, !item || item.enabled === false ? /* @__PURE__ */ h("p", { className: "mt-3 text-[13px] text-neutral-400" }, "\u8BE5\u534F\u8BAE\u5F53\u524D\u672A\u53D1\u5E03\u3002") : item.content ? /* @__PURE__ */ h(
+      "p",
+      {
+        className: "nf-doc mt-3 text-[13px] leading-relaxed text-neutral-700",
+        "data-testid": `legal-content-${page}`
+      },
+      item.content
+    ) : /* @__PURE__ */ h("p", { className: "mt-3 text-[13px] text-neutral-400" }, "\u6682\u672A\u53D1\u5E03\u5185\u5BB9\u3002")), /* @__PURE__ */ h(
+      "button",
+      {
+        type: "button",
+        onClick: () => setLegalPage("about"),
+        "data-testid": "legal-back-about",
+        className: "rounded-xl border border-neutral-100 bg-white px-3.5 py-2.5 text-left text-[13px] text-neutral-600 transition-colors hover:bg-neutral-50"
+      },
+      "\u8FD4\u56DE\u5173\u4E8E\u9875"
+    ))
+  );
+}
+function LegalHost() {
+  const [page, setPage] = React.useState(legalPage);
+  React.useEffect(() => {
+    const fn = (key) => setPage(key);
+    legalListeners.push(fn);
+    return () => {
+      const i = legalListeners.indexOf(fn);
+      if (i >= 0) legalListeners.splice(i, 1);
+    };
+  }, []);
+  if (!page) return null;
+  return /* @__PURE__ */ h(LegalOverlay, { page, onClose: () => setLegalPage(null) });
+}
+function ProfileLegalEntry({ kind }) {
+  const [site, setSite] = React.useState(siteCache);
+  React.useEffect(() => {
+    const fn = (value) => setSite(value);
+    siteListeners.push(fn);
+    loadSiteSettings().then(fn);
+    return () => {
+      const i = siteListeners.indexOf(fn);
+      if (i >= 0) siteListeners.splice(i, 1);
+    };
+  }, []);
+  if (!site) return null;
+  const s = site;
+  if (kind === "about") {
+    if (s.aboutEnabled === false) return null;
+    return /* @__PURE__ */ h(
+      EntryCard,
+      {
+        icon: legalIcon("about"),
+        iconBg: "bg-emerald-50",
+        iconColor: "text-emerald-700",
+        title: "\u5173\u4E8E\u672C\u7AD9",
+        desc: "\u7AD9\u70B9\u4FE1\u606F\u3001\u7248\u672C\u4E0E\u534F\u8BAE\u5165\u53E3",
+        onClick: () => openLegalPage("about"),
+        testId: "profile-about-entry"
+      }
+    );
+  }
+  const item = s.agreements[kind];
+  if (!item || item.enabled === false) return null;
+  const meta = AGREEMENT_META[kind];
+  return /* @__PURE__ */ h(
+    EntryCard,
+    {
+      icon: legalIcon(kind),
+      iconBg: "bg-sky-50",
+      iconColor: "text-sky-700",
+      title: meta ? meta.label : kind,
+      desc: meta ? meta.desc : "",
+      onClick: () => openLegalPage(kind),
+      testId: `profile-${kind}-entry`
+    }
+  );
+}
+let inviteForm = "invite";
+function getInviteForm() {
+  return inviteForm === "redeem" ? "redeem" : "invite";
+}
+const INVITE_FORM_OPTIONS = [
+  {
+    value: "invite",
+    label: "\u9080\u8BF7\u7801",
+    desc: "\u5206\u4EAB\u7ED9\u597D\u53CB\u4F7F\u7528\u7684\u9080\u8BF7\u7801"
+  },
+  {
+    value: "redeem",
+    label: "\u5151\u6362\u7801",
+    desc: "\u6309\u5151\u6362\u6D41\u7A0B\u9886\u53D6\u7684\u5151\u6362\u7801"
+  }
+];
+function InviteFormSelect({ label }) {
+  const [value, setValue] = React.useState(inviteForm);
+  const [open, setOpen] = React.useState(false);
+  const boxRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return void 0;
+    const onDoc = (event) => {
+      const el = boxRef.current;
+      if (el && !el.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("touchstart", onDoc);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("touchstart", onDoc);
+    };
+  }, [open]);
+  const current = INVITE_FORM_OPTIONS.find((item) => item.value === value) || INVITE_FORM_OPTIONS[0];
+  return /* @__PURE__ */ h("div", { className: "relative", ref: boxRef, "data-testid": "publish-form-select" }, /* @__PURE__ */ h(
+    "button",
+    {
+      type: "button",
+      onClick: () => setOpen(!open),
+      "data-testid": "publish-form-trigger",
+      "aria-expanded": open ? "true" : "false",
+      className: "flex w-full items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-left transition-colors"
+    },
+    /* @__PURE__ */ h("span", { className: "min-w-0" }, /* @__PURE__ */ h("span", { className: "block text-[13px] font-medium text-neutral-700" }, label), /* @__PURE__ */ h(
+      "span",
+      {
+        className: "mt-0.5 block text-[14px] text-neutral-900",
+        "data-testid": "publish-form-value"
+      },
+      current.label
+    )),
+    /* @__PURE__ */ h(
+      "svg",
+      {
+        width: "16",
+        height: "16",
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "#A8A29E",
+        strokeWidth: "2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        className: open ? "rotate-180" : ""
+      },
+      /* @__PURE__ */ h("path", { d: "m6 9 6 6 6-6" })
+    )
+  ), open ? /* @__PURE__ */ h(
+    "div",
+    {
+      className: "absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-neutral-100 bg-white py-1 shadow-lg",
+      "data-testid": "publish-form-menu"
+    },
+    INVITE_FORM_OPTIONS.map((item) => /* @__PURE__ */ h(
+      "button",
+      {
+        key: item.value,
+        type: "button",
+        onClick: () => {
+          inviteForm = item.value;
+          setValue(item.value);
+          setOpen(false);
+        },
+        "data-testid": `publish-form-option-${item.value}`,
+        className: `flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-neutral-50 ${item.value === value ? "text-emerald-700" : "text-neutral-700"}`
+      },
+      /* @__PURE__ */ h("span", { className: "min-w-0" }, /* @__PURE__ */ h("span", { className: "block text-[14px] font-medium" }, item.label), /* @__PURE__ */ h("span", { className: "block text-[11px] text-neutral-400" }, item.desc)),
+      item.value === value ? /* @__PURE__ */ h(
+        "svg",
+        {
+          width: "16",
+          height: "16",
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "2.5",
+          strokeLinecap: "round",
+          strokeLinejoin: "round"
+        },
+        /* @__PURE__ */ h("path", { d: "M20 6 9 17l-5-5" })
+      ) : null
+    ))
+  ) : null);
+}
 function init(deps) {
   React = deps.React;
   rawJsx = deps.jsxRuntime.jsx;
@@ -1925,7 +2476,10 @@ export {
   AdminUsersPanel,
   AppBar,
   AuthScreen,
+  InviteFormSelect,
+  LegalHost,
   OnboardingWizard,
+  ProfileLegalEntry,
   SiteBar,
   SiteBrand,
   UserIdBadge,
@@ -1936,11 +2490,14 @@ export {
   createUserByAdmin,
   deleteUserByAdmin,
   emailAllowed,
+  filterDemoRows,
   findPrefByEmail,
   findUserByEmail,
+  getInviteForm,
   getSiteSettings,
   getUserRank,
   init,
+  isDemoRecord,
   isMailReady,
   isReady,
   isSiteInitialized,
@@ -1948,6 +2505,7 @@ export {
   loadOverview,
   loginByEmailCode,
   loginByIdentifier,
+  openLegalPage,
   registerAccount,
   registerByEmailCode,
   requestPasswordReset,

@@ -1,3 +1,4 @@
+const { enableDemo } = require('./demo-helper');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
 (async () => {
@@ -8,6 +9,7 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('http://127.0.0.1:8080/preview/index.html', { waitUntil: 'load' });
   await page.waitForTimeout(2200);
+  await enableDemo(page);
   await page.evaluate(() => localStorage.removeItem('invite_station_session_v1'));
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(2200);

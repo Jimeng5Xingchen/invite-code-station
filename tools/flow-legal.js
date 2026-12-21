@@ -11,8 +11,9 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
   console.log('1. 我的页面入口');
   await page.getByTestId('tab-profile').click(); await page.waitForTimeout(1000);
-  for (const id of ['profile-about-entry', 'profile-privacy-entry', 'profile-usage-entry', 'profile-terms-entry']) {
-    console.log('  ', id, await page.getByTestId(id).isVisible().catch(() => false));
+  console.log('   关于本站入口:', await page.getByTestId('profile-about-entry').isVisible().catch(() => false));
+  for (const id of ['profile-privacy-entry', 'profile-usage-entry', 'profile-terms-entry']) {
+    console.log('  ', id, '(应不存在) 数量:', await page.locator('[data-testid="' + id + '"]').count());
   }
 
   console.log('2. 关于页');
@@ -45,7 +46,8 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
 
   console.log('6. 回到我的页面验证生效');
   await page.getByTestId('admin-back').click(); await page.waitForTimeout(900);
-  await page.getByTestId('profile-privacy-entry').click(); await page.waitForTimeout(900);
+  await page.getByTestId('profile-about-entry').click(); await page.waitForTimeout(900);
+  await page.getByTestId('legal-go-privacy').click(); await page.waitForTimeout(900);
   console.log('   新正文:', (await page.getByTestId('legal-content-privacy').textContent().catch(() => '')).slice(0, 40));
   console.log('   版本标签:', await page.locator('[data-testid="legal-page-privacy"] .nf-tag').textContent().catch(() => ''));
   console.log('   更新时间:', await page.getByTestId('legal-updated-privacy').textContent().catch(() => '(无)'));
@@ -58,7 +60,7 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
   await page.getByTestId('site-save').click(); await page.waitForTimeout(1500);
   await page.getByTestId('admin-back').click(); await page.waitForTimeout(900);
   console.log('   关于入口(应为 0):', await page.locator('[data-testid="profile-about-entry"]').count());
-  console.log('   隐私协议入口(应仍为 1):', await page.locator('[data-testid="profile-privacy-entry"]').count());
+  console.log('   协议入口仍在「我的」(应恒为 0):', await page.locator('[data-testid="profile-privacy-entry"]').count());
 
   console.log('8. 恢复开关');
   await page.getByTestId('profile-admin-entry').click(); await page.waitForTimeout(1400);
