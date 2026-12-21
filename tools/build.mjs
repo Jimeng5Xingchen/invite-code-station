@@ -293,6 +293,11 @@ export const PATCHES = [
     find: '[u,x]=j.useState("library")',
     replace: '[u,x]=j.useState(()=>SF.restoreTab())',
   },
+  {
+    name: '48 游客会话跳过数据库校验直接放行',
+    find: 'const q=ia();if(!q||!q.id){c(null);return}vc(q.id).then(re=>{re?(hs(re),c(re)):(ms(),c(null))})',
+    replace: 'const q=ia();if(!q||!q.id){c(null);return}if(q.id==="guest"){c(q);return}vc(q.id).then(re=>{re?(hs(re),c(re)):(ms(),c(null))})',
+  },
 ];
 
 export const FN_PATCHES = [

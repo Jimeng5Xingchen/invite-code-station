@@ -141,6 +141,26 @@
     min-width: 0;
   }
 
+  /* 游客模式的登录入口 */
+  .nf-appbar-login {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    border: 1px solid #065f46;
+    background: #065f46;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .nf-appbar-login:hover {
+    background: #047857;
+  }
+
   .nf-appbar-search {
     display: inline-flex;
     width: 36px;

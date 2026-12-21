@@ -14,6 +14,7 @@ const VALID_TABS = ["library", "publish", "activity", "profile"];
 function restoreTab() {
   try {
     const t = window.localStorage.getItem(TAB_STORAGE_KEY);
+    if (isGuestSession() && GUEST_TABS.indexOf(t) >= 0) return "library";
     return VALID_TABS.indexOf(t) >= 0 ? t : "library";
   } catch (e) {
     return "library";
@@ -26,6 +27,40 @@ function persistTab(tab) {
     }
   } catch (e) {
   }
+}
+const SESSION_KEY = "invite_station_session_v1";
+const GUEST_TABS = ["publish", "profile"];
+const GUEST_USER = {
+  id: "guest",
+  username: "guest",
+  nickname: "\u6E38\u5BA2",
+  avatar: "",
+  gender: "unset",
+  bio: "",
+  createdAt: 0
+};
+function isGuestSession() {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null");
+    return !!(s && s.id === "guest");
+  } catch (e) {
+    return false;
+  }
+}
+function enterGuest() {
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(GUEST_USER));
+  } catch (e) {
+  }
+}
+function exitGuest() {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch (e) {
+  }
+}
+function isGuestBlockedTab(key) {
+  return GUEST_TABS.indexOf(key) >= 0;
 }
 let rawJsx = null;
 let Fragment = null;
@@ -112,6 +147,8 @@ const DEFAULT_SITE = {
   aboutContact: "",
   // 演示模式：开启才展示内置的示例数据，默认关闭
   demoMode: false,
+  // 验证码登录/注册：开启(且邮件通道可用)时在登录/注册页展示验证码入口
+  otpLoginEnabled: true,
   agreements: {},
   initialized: false,
   updatedAt: 0
@@ -640,6 +677,8 @@ function SiteBar() {
   return /* @__PURE__ */ h("div", { className: "nf-sitebar mb-4 flex items-center gap-2.5", "data-testid": "site-bar" }, settings.siteLogo ? /* @__PURE__ */ h("img", { src: settings.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[13px] font-medium text-white" }, (settings.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("p", { className: "min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900" }, settings.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), settings.demoMode ? /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral shrink-0", "data-testid": "site-demo-badge" }, "\u6F14\u793A") : null);
 }
 function AppBar({ tabs, active, onSelect, icon, onSearch }) {
+  const toastCtx = useToast();
+  const toast = toastCtx.show;
   const [site, setSite] = React.useState(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [keyword, setKeyword] = React.useState("");
@@ -656,13 +695,30 @@ function AppBar({ tabs, active, onSelect, icon, onSearch }) {
     }
   };
   const list = tabs || [];
+  const guest = isGuestSession();
+  const goLogin = () => {
+    exitGuest();
+    try {
+      window.location.reload();
+    } catch (e) {
+    }
+  };
   return /* @__PURE__ */ h(
     "nav",
     {
       className: "nf-appbar tabbar-safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200/70 bg-white/95 backdrop-blur",
       "data-testid": "tabbar"
     },
-    /* @__PURE__ */ h("div", { className: "nf-appbar-inner mx-auto flex max-w-[420px] items-stretch justify-around px-2 pt-1.5" }, /* @__PURE__ */ h("div", { className: "nf-appbar-left" }, site && (site.siteName || site.siteLogo) ? /* @__PURE__ */ h("span", { className: "nf-appbar-site flex min-w-0 items-center gap-2", "data-testid": "appbar-site" }, site.siteLogo ? /* @__PURE__ */ h("img", { src: site.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[12px] font-medium text-white" }, (site.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("span", { className: "truncate text-[14px] font-semibold text-neutral-900" }, site.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), site.demoMode ? /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral shrink-0", "data-testid": "appbar-demo-badge" }, "\u6F14\u793A") : null) : null, searchOpen ? /* @__PURE__ */ h("span", { className: "nf-appbar-searchbox" }, /* @__PURE__ */ h(
+    /* @__PURE__ */ h("div", { className: "nf-appbar-inner mx-auto flex max-w-[420px] items-stretch justify-around px-2 pt-1.5" }, /* @__PURE__ */ h("div", { className: "nf-appbar-left" }, guest ? /* @__PURE__ */ h(
+      "button",
+      {
+        type: "button",
+        onClick: goLogin,
+        "data-testid": "appbar-login",
+        className: "nf-appbar-login shrink-0"
+      },
+      "\u767B\u5F55"
+    ) : null, site && (site.siteName || site.siteLogo) ? /* @__PURE__ */ h("span", { className: "nf-appbar-site flex min-w-0 items-center gap-2", "data-testid": "appbar-site" }, site.siteLogo ? /* @__PURE__ */ h("img", { src: site.siteLogo, alt: "", className: "h-8 w-8 shrink-0 rounded-lg object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-[12px] font-medium text-white" }, (site.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("span", { className: "truncate text-[14px] font-semibold text-neutral-900" }, site.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), site.demoMode ? /* @__PURE__ */ h("span", { className: "nf-tag nf-tag-neutral shrink-0", "data-testid": "appbar-demo-badge" }, "\u6F14\u793A") : null) : null, searchOpen ? /* @__PURE__ */ h("span", { className: "nf-appbar-searchbox" }, /* @__PURE__ */ h(
       "svg",
       {
         width: "16",
@@ -749,7 +805,13 @@ function AppBar({ tabs, active, onSelect, icon, onSearch }) {
       {
         key: t.key,
         type: "button",
-        onClick: () => onSelect(t.key),
+        onClick: () => {
+          if (guest && isGuestBlockedTab(t.key)) {
+            if (toast) toast("\u8BF7\u5148\u767B\u5F55\u540E\u518D\u4F7F\u7528\u8BE5\u529F\u80FD");
+            return;
+          }
+          onSelect(t.key);
+        },
         "data-testid": `tab-${t.key}`,
         className: `nf-appbar-tab flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 transition-colors ${active === t.key ? "text-emerald-800" : "text-neutral-400"}`
       },
@@ -1531,6 +1593,30 @@ function OnboardingWizard({ onDone, mode }) {
     busy ? "\u6B63\u5728\u5B8C\u6210\u2026" : "\u5B8C\u6210\u521D\u59CB\u5316"
   )), mode === "rerun" ? /* @__PURE__ */ h("div", { className: "mt-3" }, /* @__PURE__ */ h(UI.Button, { full: true, variant: "ghost", onClick: () => finish(true), testId: "wizard-skip" }, "\u8DF3\u8FC7\u8D26\u53F7\u8BBE\u7F6E\uFF0C\u4EC5\u4FDD\u5B58\u7AD9\u70B9\u4FE1\u606F")) : null));
 }
+function PasswordInput({ label, value, onChange, placeholder, testId, hint, shown, onToggle }) {
+  return /* @__PURE__ */ h("div", null, label ? /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, label) : null, /* @__PURE__ */ h("div", { className: "relative" }, /* @__PURE__ */ h(
+    "input",
+    {
+      type: shown ? "text" : "password",
+      value,
+      onChange: (e) => onChange(e.target.value),
+      placeholder,
+      "data-testid": testId,
+      className: "w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 pr-8 text-[15px] text-neutral-900 placeholder:text-neutral-400 outline-none transition-colors focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/10"
+    }
+  ), /* @__PURE__ */ h(
+    "button",
+    {
+      type: "button",
+      onClick: onToggle,
+      "data-testid": testId + "-eye",
+      "aria-label": shown ? "\u9690\u85CF\u5BC6\u7801" : "\u663E\u793A\u5BC6\u7801",
+      title: shown ? "\u9690\u85CF\u5BC6\u7801" : "\u663E\u793A\u5BC6\u7801",
+      className: "absolute inset-y-0 right-0 flex w-8 items-center justify-center text-neutral-400"
+    },
+    shown ? /* @__PURE__ */ h("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ h("path", { d: "M3 3l18 18" }), /* @__PURE__ */ h("path", { d: "M10.6 5.2A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.2 6.2C4 7.8 2 12 2 12s3 7 10 7a9.7 9.7 0 0 0 5.2-1.4" }), /* @__PURE__ */ h("path", { d: "M9.9 9.9a3 3 0 0 0 4.2 4.2" })) : /* @__PURE__ */ h("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ h("path", { d: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" }), /* @__PURE__ */ h("circle", { cx: "12", cy: "12", r: "3" }))
+  )), hint ? /* @__PURE__ */ h("span", { className: "mt-1 block text-[12px] text-neutral-400" }, hint) : null);
+}
 function CodeInput({ label, email, purpose, value, onChange, testId }) {
   const toastCtx = useToast();
   const toast = toastCtx.show;
@@ -1578,13 +1664,19 @@ function AuthScreen({ onAuthed }) {
   const [code, setCode] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [mailReady, setMailReady] = React.useState(false);
+  const [otpEnabled, setOtpEnabled] = React.useState(true);
+  const [showPassword, setShowPassword] = React.useState(false);
   const [forgot, setForgot] = React.useState(false);
   const [resetCode, setResetCode] = React.useState("");
   const [resetPassword, setResetPassword] = React.useState("");
+  const [showResetPassword, setShowResetPassword] = React.useState(false);
+  const [guest, setGuest] = React.useState(false);
   React.useEffect(() => {
     isSiteInitialized().then(setInitialized);
     isMailReady().then(setMailReady);
+    getSiteSettings().then((s) => setOtpEnabled(s.otpLoginEnabled !== false));
   }, []);
+  const otpReady = mailReady && otpEnabled;
   if (initialized === false) {
     return /* @__PURE__ */ h(OnboardingWizard, { onDone: () => {
       setInitialized(true);
@@ -1634,7 +1726,7 @@ function AuthScreen({ onAuthed }) {
           if (toast) toast("\u5BC6\u7801\u81F3\u5C11 6 \u4F4D");
           return;
         }
-        if (mailReady) {
+        if (otpReady) {
           if (!email.trim()) {
             if (toast) toast("\u8BF7\u5148\u586B\u5199\u90AE\u7BB1\u5E76\u83B7\u53D6\u9A8C\u8BC1\u7801");
             return;
@@ -1652,7 +1744,7 @@ function AuthScreen({ onAuthed }) {
           email: email.trim()
         });
         if (res.ok) {
-          if (mailReady && email.trim()) await consumeOtp("register", email);
+          if (otpReady && email.trim()) await consumeOtp("register", email);
           if (toast) toast("\u6CE8\u518C\u6210\u529F");
           if (onAuthed) onAuthed();
         } else if (toast) {
@@ -1688,14 +1780,15 @@ function AuthScreen({ onAuthed }) {
       testId: "forgot-code"
     }
   ), /* @__PURE__ */ h(
-    UI.Input,
+    PasswordInput,
     {
       label: "\u65B0\u5BC6\u7801",
-      type: "password",
       value: resetPassword,
       onChange: setResetPassword,
       placeholder: "\u81F3\u5C11 6 \u4F4D",
-      testId: "forgot-password"
+      testId: "forgot-password",
+      shown: showResetPassword,
+      onToggle: () => setShowResetPassword((v) => !v)
     }
   )), /* @__PURE__ */ h("div", { className: "mt-8 flex gap-3" }, /* @__PURE__ */ h(
     UI.Button,
@@ -1753,14 +1846,15 @@ function AuthScreen({ onAuthed }) {
       hint: "\u7528\u6237\u540D\u548C\u90AE\u7BB1\u90FD\u80FD\u767B\u5F55"
     }
   ), /* @__PURE__ */ h(
-    UI.Input,
+    PasswordInput,
     {
       label: "\u5BC6\u7801",
-      type: "password",
       value: password,
       onChange: setPassword2,
       placeholder: "\u8F93\u5165\u5BC6\u7801",
-      testId: "auth-password"
+      testId: "auth-password",
+      shown: showPassword,
+      onToggle: () => setShowPassword((v) => !v)
     }
   )) : /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h(
     UI.Input,
@@ -1793,16 +1887,17 @@ function AuthScreen({ onAuthed }) {
       testId: "auth-nickname"
     }
   ), /* @__PURE__ */ h(
-    UI.Input,
+    PasswordInput,
     {
       label: "\u5BC6\u7801",
-      type: "password",
       value: password,
       onChange: setPassword2,
       placeholder: "\u81F3\u5C11 6 \u4F4D",
-      testId: "auth-password"
+      testId: "auth-password",
+      shown: showPassword,
+      onToggle: () => setShowPassword((v) => !v)
     }
-  ), mailReady ? /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h(
+  ), otpReady ? /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h(
     UI.Input,
     {
       label: "\u90AE\u7BB1\uFF08\u7528\u4E8E\u627E\u56DE\u5BC6\u7801\uFF09",
@@ -1822,7 +1917,7 @@ function AuthScreen({ onAuthed }) {
       onChange: setCode,
       testId: "auth-code"
     }
-  )) : null)), /* @__PURE__ */ h("div", { className: "mt-4 flex items-center justify-between gap-3" }, mode === "login" && mailReady ? /* @__PURE__ */ h(
+  )) : null)), /* @__PURE__ */ h("div", { className: "mt-4 flex items-center justify-between gap-3" }, mode === "login" && otpReady ? /* @__PURE__ */ h(
     "div",
     {
       className: "inline-flex w-fit rounded-xl bg-neutral-100 p-1",
@@ -1842,7 +1937,7 @@ function AuthScreen({ onAuthed }) {
       },
       t.label
     ))
-  ) : null, mode === "login" && mailReady ? /* @__PURE__ */ h(
+  ) : null, mode === "login" && otpReady ? /* @__PURE__ */ h(
     "button",
     {
       type: "button",
@@ -1851,7 +1946,19 @@ function AuthScreen({ onAuthed }) {
       className: "shrink-0 text-[13px] font-medium text-emerald-800"
     },
     "\u5FD8\u8BB0\u5BC6\u7801\uFF1F"
-  ) : null), /* @__PURE__ */ h("div", { className: "mt-6" }, /* @__PURE__ */ h(UI.Button, { full: true, onClick: submit, disabled: busy, testId: "auth-submit" }, busy ? "\u8BF7\u7A0D\u5019\u2026" : mode === "login" ? "\u767B\u5F55" : "\u6CE8\u518C\u5E76\u767B\u5F55")), /* @__PURE__ */ h("p", { className: "mt-6 text-center text-[12px] leading-relaxed text-neutral-400" }, mode === "register" ? "\u5E94\u7528\u521B\u5EFA\u8005\u7684\u9996\u4E2A\u6CE8\u518C\u8D26\u53F7\u5C06\u81EA\u52A8\u6210\u4E3A\u7BA1\u7406\u5458\uFF0C\u53EF\u5728\u300C\u6211\u7684\u300D\u8FDB\u5165\u7BA1\u7406\u53F0\uFF1B\u4E4B\u540E\u6CE8\u518C\u7684\u8D26\u53F7\u5747\u4E3A\u666E\u901A\u7528\u6237\u3002" : "\u6CE8\u518C\u540E\u5373\u53EF\u53D1\u5E03\u9080\u8BF7\u7801\uFF1B\u7BA1\u7406\u5458\u8D26\u53F7\u53EF\u5728\u300C\u6211\u7684\u300D\u8FDB\u5165\u7BA1\u7406\u53F0\u3002")));
+  ) : null), /* @__PURE__ */ h("div", { className: "mt-6" }, /* @__PURE__ */ h(UI.Button, { full: true, onClick: submit, disabled: busy, testId: "auth-submit" }, busy ? "\u8BF7\u7A0D\u5019\u2026" : mode === "login" ? "\u767B\u5F55" : "\u6CE8\u518C\u5E76\u767B\u5F55")), /* @__PURE__ */ h("div", { className: "mt-3" }, /* @__PURE__ */ h(
+    UI.Button,
+    {
+      full: true,
+      variant: "secondary",
+      onClick: () => {
+        enterGuest();
+        if (onAuthed) onAuthed();
+      },
+      testId: "auth-guest"
+    },
+    "\u6E38\u5BA2\u8FDB\u5165"
+  )), /* @__PURE__ */ h("p", { className: "mt-2 text-center text-[12px] leading-relaxed text-neutral-400" }, "\u6E38\u5BA2\u8FDB\u5165\uFF0C\u53EA\u80FD\u67E5\u770B\uFF0C\u65E0\u6CD5\u4F7F\u7528\u9700\u8981\u8D26\u53F7\u7684\u529F\u80FD\uFF08\u53D1\u5E03\u3001\u6211\u7684\u7B49\uFF09\u3002"), /* @__PURE__ */ h("p", { className: "mt-4 text-center text-[12px] leading-relaxed text-neutral-400" }, mode === "register" ? "\u5E94\u7528\u521B\u5EFA\u8005\u7684\u9996\u4E2A\u6CE8\u518C\u8D26\u53F7\u5C06\u81EA\u52A8\u6210\u4E3A\u7BA1\u7406\u5458\uFF0C\u53EF\u5728\u300C\u6211\u7684\u300D\u8FDB\u5165\u7BA1\u7406\u53F0\uFF1B\u4E4B\u540E\u6CE8\u518C\u7684\u8D26\u53F7\u5747\u4E3A\u666E\u901A\u7528\u6237\u3002" : "\u6CE8\u518C\u540E\u5373\u53EF\u53D1\u5E03\u9080\u8BF7\u7801\uFF1B\u7BA1\u7406\u5458\u8D26\u53F7\u53EF\u5728\u300C\u6211\u7684\u300D\u8FDB\u5165\u7BA1\u7406\u53F0\u3002")));
 }
 function AccountSecurityCard({ user }) {
   const toastCtx = useToast();
@@ -2043,6 +2150,15 @@ function AdminSitePanel() {
       checked: site.showIntroOnLogin !== false,
       onChange: (v) => set({ showIntroOnLogin: v }),
       testId: "site-show-intro"
+    }
+  ), /* @__PURE__ */ h(
+    Switch,
+    {
+      label: "\u542F\u7528\u9A8C\u8BC1\u7801\u767B\u5F55 / \u6CE8\u518C",
+      hint: "\u5F00\u542F\u4E14\u90AE\u4EF6\u901A\u9053\u53EF\u7528\u65F6\uFF0C\u767B\u5F55\u9875\u663E\u793A\u300C\u9A8C\u8BC1\u7801\u767B\u5F55\u300D\u3001\u6CE8\u518C\u9875\u663E\u793A\u90AE\u7BB1\u9A8C\u8BC1\u7801\uFF1B\u5173\u95ED\u540E\u7EDF\u4E00\u9690\u85CF\u8FD9\u4E9B\u5165\u53E3",
+      checked: site.otpLoginEnabled !== false,
+      onChange: (v) => set({ otpLoginEnabled: v }),
+      testId: "site-otp-login"
     }
   ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u5173\u4E8E\u9875"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u300C\u6211\u7684\u300D\u9875\u9762\u91CC\u7684\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u5165\u53E3\u3002\u5173\u95ED\u540E\u8BE5\u5165\u53E3\u4E0D\u518D\u663E\u793A\uFF0C\u534F\u8BAE\u5165\u53E3\u7531\u5404\u81EA\u7684\u5F00\u5173\u63A7\u5236\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, /* @__PURE__ */ h(
     Switch,
@@ -2526,6 +2642,8 @@ export {
   createUserByAdmin,
   deleteUserByAdmin,
   emailAllowed,
+  enterGuest,
+  exitGuest,
   filterDemoRows,
   findPrefByEmail,
   findUserByEmail,
@@ -2534,6 +2652,8 @@ export {
   getUserRank,
   init,
   isDemoRecord,
+  isGuestBlockedTab,
+  isGuestSession,
   isMailReady,
   isReady,
   isSiteInitialized,

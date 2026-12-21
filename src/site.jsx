@@ -36,10 +36,11 @@ import {
 const TAB_STORAGE_KEY = 'invite_station_tab';
 const VALID_TABS = ['library', 'publish', 'activity', 'profile'];
 
-/** 读取上次停留的标签页；非法或缺失时回退到码库首页 */
+/** 读取上次停留的标签页；非法或缺失时回退到码库首页（游客不允许落在需账号页） */
 export function restoreTab() {
   try {
     const t = window.localStorage.getItem(TAB_STORAGE_KEY);
+    if (isGuestSession() && GUEST_TABS.indexOf(t) >= 0) return 'library';
     return VALID_TABS.indexOf(t) >= 0 ? t : 'library';
   } catch (e) {
     return 'library';
@@ -55,6 +56,57 @@ export function persistTab(tab) {
   } catch (e) {
     /* ignore */
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * 游客模式：免登录浏览码库/活动，发布/我的等需账号功能不可用。
+ * 用一个特殊会话标识，主应用的引导逻辑会放行该会话（见 build.mjs 补丁）。
+ * ------------------------------------------------------------------------- */
+const SESSION_KEY = 'invite_station_session_v1';
+const GUEST_TABS = ['publish', 'profile'];
+
+/** 游客会话用户 */
+const GUEST_USER = {
+  id: 'guest',
+  username: 'guest',
+  nickname: '游客',
+  avatar: '',
+  gender: 'unset',
+  bio: '',
+  createdAt: 0,
+};
+
+/** 当前是否为游客会话 */
+export function isGuestSession() {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(SESSION_KEY) || 'null');
+    return !!(s && s.id === 'guest');
+  } catch (e) {
+    return false;
+  }
+}
+
+/** 进入游客模式：写入游客会话 */
+export function enterGuest() {
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(GUEST_USER));
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/** 退出游客模式：清除游客会话，回到登录页 */
+export function exitGuest() {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/** 游客不可用的标签页 */
+export function isGuestBlockedTab(key) {
+  return GUEST_TABS.indexOf(key) >= 0;
 }
 
 /* ---------------------------------------------------------------------------
@@ -158,6 +210,8 @@ const DEFAULT_SITE = {
   aboutContact: '',
   // 演示模式：开启才展示内置的示例数据，默认关闭
   demoMode: false,
+  // 验证码登录/注册：开启(且邮件通道可用)时在登录/注册页展示验证码入口
+  otpLoginEnabled: true,
   agreements: {},
   initialized: false,
   updatedAt: 0,
@@ -891,6 +945,8 @@ export function SiteBar() {
  * PC 端：顶部应用栏 —— 左侧站点信息 + 搜索图标，右侧导航项。
  */
 export function AppBar({ tabs, active, onSelect, icon, onSearch }) {
+  const toastCtx = useToast();
+  const toast = toastCtx.show;
   const [site, setSite] = React.useState(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [keyword, setKeyword] = React.useState('');
@@ -910,6 +966,11 @@ export function AppBar({ tabs, active, onSelect, icon, onSearch }) {
   };
 
   const list = tabs || [];
+  const guest = isGuestSession();
+  const goLogin = () => {
+    exitGuest();
+    try { window.location.reload(); } catch (e) { /* ignore */ }
+  };
   return (
     <nav
       className="nf-appbar tabbar-safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200/70 bg-white/95 backdrop-blur"
@@ -917,6 +978,16 @@ export function AppBar({ tabs, active, onSelect, icon, onSearch }) {
     >
       <div className="nf-appbar-inner mx-auto flex max-w-[420px] items-stretch justify-around px-2 pt-1.5">
         <div className="nf-appbar-left">
+          {guest ? (
+            <button
+              type="button"
+              onClick={goLogin}
+              data-testid="appbar-login"
+              className="nf-appbar-login shrink-0"
+            >
+              登录
+            </button>
+          ) : null}
           {site && (site.siteName || site.siteLogo) ? (
             <span className="nf-appbar-site flex min-w-0 items-center gap-2" data-testid="appbar-site">
               {site.siteLogo ? (
@@ -1021,7 +1092,13 @@ export function AppBar({ tabs, active, onSelect, icon, onSearch }) {
             <button
               key={t.key}
               type="button"
-              onClick={() => onSelect(t.key)}
+              onClick={() => {
+                if (guest && isGuestBlockedTab(t.key)) {
+                  if (toast) toast('请先登录后再使用该功能');
+                  return;
+                }
+                onSelect(t.key);
+              }}
               data-testid={`tab-${t.key}`}
               className={`nf-appbar-tab flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 transition-colors ${
                 active === t.key ? 'text-emerald-800' : 'text-neutral-400'
@@ -2056,6 +2133,47 @@ export function OnboardingWizard({ onDone, mode }) {
 
 /* --------------------------- 认证页 --------------------------- */
 
+/** 密码输入框：右侧小眼睛切换明文/密文 */
+function PasswordInput({ label, value, onChange, placeholder, testId, hint, shown, onToggle }) {
+  return (
+    <div>
+      {label ? <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">{label}</span> : null}
+      <div className="relative">
+        <input
+          type={shown ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          data-testid={testId}
+          className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 pr-8 text-[15px] text-neutral-900 placeholder:text-neutral-400 outline-none transition-colors focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/10"
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          data-testid={testId + '-eye'}
+          aria-label={shown ? '隐藏密码' : '显示密码'}
+          title={shown ? '隐藏密码' : '显示密码'}
+          className="absolute inset-y-0 right-0 flex w-8 items-center justify-center text-neutral-400"
+        >
+          {shown ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 3l18 18" />
+              <path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.2 6.2C4 7.8 2 12 2 12s3 7 10 7a9.7 9.7 0 0 0 5.2-1.4" />
+              <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          )}
+        </button>
+      </div>
+      {hint ? <span className="mt-1 block text-[12px] text-neutral-400">{hint}</span> : null}
+    </div>
+  );
+}
+
 function CodeInput({ label, email, purpose, value, onChange, testId }) {
   const toastCtx = useToast();
   const toast = toastCtx.show;
@@ -2109,14 +2227,22 @@ export function AuthScreen({ onAuthed }) {
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [mailReady, setMailReady] = React.useState(false);
+  const [otpEnabled, setOtpEnabled] = React.useState(true);
+  const [showPassword, setShowPassword] = React.useState(false);
   const [forgot, setForgot] = React.useState(false);
   const [resetCode, setResetCode] = React.useState('');
   const [resetPassword, setResetPassword] = React.useState('');
+  const [showResetPassword, setShowResetPassword] = React.useState(false);
+  const [guest, setGuest] = React.useState(false);
 
   React.useEffect(() => {
     isSiteInitialized().then(setInitialized);
     isMailReady().then(setMailReady);
+    getSiteSettings().then((s) => setOtpEnabled(s.otpLoginEnabled !== false));
   }, []);
+
+  // 验证码入口：既需要邮件通道可用，也需要管理台开关打开
+  const otpReady = mailReady && otpEnabled;
 
   if (initialized === false) {
     return <OnboardingWizard onDone={() => { setInitialized(true); if (onAuthed) onAuthed(); }} />;
@@ -2165,7 +2291,7 @@ export function AuthScreen({ onAuthed }) {
           if (toast) toast('密码至少 6 位');
           return;
         }
-        if (mailReady) {
+        if (otpReady) {
           if (!email.trim()) {
             if (toast) toast('请先填写邮箱并获取验证码');
             return;
@@ -2183,7 +2309,7 @@ export function AuthScreen({ onAuthed }) {
           email: email.trim(),
         });
         if (res.ok) {
-          if (mailReady && email.trim()) await consumeOtp('register', email);
+          if (otpReady && email.trim()) await consumeOtp('register', email);
           if (toast) toast('注册成功');
           if (onAuthed) onAuthed();
         } else if (toast) {
@@ -2226,13 +2352,14 @@ export function AuthScreen({ onAuthed }) {
               onChange={setResetCode}
               testId="forgot-code"
             />
-            <UI.Input
+            <PasswordInput
               label="新密码"
-              type="password"
               value={resetPassword}
               onChange={setResetPassword}
               placeholder="至少 6 位"
               testId="forgot-password"
+              shown={showResetPassword}
+              onToggle={() => setShowResetPassword((v) => !v)}
             />
           </div>
           <div className="mt-8 flex gap-3">
@@ -2301,13 +2428,14 @@ export function AuthScreen({ onAuthed }) {
                   testId="auth-username"
                   hint="用户名和邮箱都能登录"
                 />
-                <UI.Input
+                <PasswordInput
                   label="密码"
-                  type="password"
                   value={password}
                   onChange={setPassword}
                   placeholder="输入密码"
                   testId="auth-password"
+                  shown={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
                 />
               </>
             ) : (
@@ -2336,15 +2464,16 @@ export function AuthScreen({ onAuthed }) {
                   placeholder="怎么称呼你（选填）"
                   testId="auth-nickname"
                 />
-                <UI.Input
+                <PasswordInput
                   label="密码"
-                  type="password"
                   value={password}
                   onChange={setPassword}
                   placeholder="至少 6 位"
                   testId="auth-password"
+                  shown={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
                 />
-                {mailReady ? (
+                {otpReady ? (
                   <>
                     <UI.Input
                       label="邮箱（用于找回密码）"
@@ -2369,7 +2498,7 @@ export function AuthScreen({ onAuthed }) {
           </div>
 
           <div className="mt-4 flex items-center justify-between gap-3">
-            {mode === 'login' && mailReady ? (
+            {mode === 'login' && otpReady ? (
               <div
                 className="inline-flex w-fit rounded-xl bg-neutral-100 p-1"
                 data-testid="auth-way-root"
@@ -2395,7 +2524,7 @@ export function AuthScreen({ onAuthed }) {
               </div>
             ) : null}
 
-            {mode === 'login' && mailReady ? (
+            {mode === 'login' && otpReady ? (
               <button
                 type="button"
                 onClick={() => setForgot(true)}
@@ -2413,7 +2542,24 @@ export function AuthScreen({ onAuthed }) {
             </UI.Button>
           </div>
 
-          <p className="mt-6 text-center text-[12px] leading-relaxed text-neutral-400">
+          <div className="mt-3">
+            <UI.Button
+              full
+              variant="secondary"
+              onClick={() => {
+                enterGuest();
+                if (onAuthed) onAuthed();
+              }}
+              testId="auth-guest"
+            >
+              游客进入
+            </UI.Button>
+          </div>
+          <p className="mt-2 text-center text-[12px] leading-relaxed text-neutral-400">
+            游客进入，只能查看，无法使用需要账号的功能（发布、我的等）。
+          </p>
+
+          <p className="mt-4 text-center text-[12px] leading-relaxed text-neutral-400">
             {mode === 'register'
               ? '应用创建者的首个注册账号将自动成为管理员，可在「我的」进入管理台；之后注册的账号均为普通用户。'
               : '注册后即可发布邀请码；管理员账号可在「我的」进入管理台。'}
@@ -2648,6 +2794,13 @@ export function AdminSitePanel() {
             checked={site.showIntroOnLogin !== false}
             onChange={(v) => set({ showIntroOnLogin: v })}
             testId="site-show-intro"
+          />
+          <Switch
+            label="启用验证码登录 / 注册"
+            hint="开启且邮件通道可用时，登录页显示「验证码登录」、注册页显示邮箱验证码；关闭后统一隐藏这些入口"
+            checked={site.otpLoginEnabled !== false}
+            onChange={(v) => set({ otpLoginEnabled: v })}
+            testId="site-otp-login"
           />
         </div>
       </div>
