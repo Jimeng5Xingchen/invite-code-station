@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
+import { fileURLToPath } from 'url';
 
-const ROOT = '/workspace';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
 const SRC = path.join(ROOT, 'src');
 const APP = path.join(ROOT, 'app-v15');
 const DIST = path.join(ROOT, 'dist');
@@ -87,6 +89,83 @@ export const PATCHES = [
     name: '22 管理台移除刷新按钮（已有 120s 自动刷新）',
     find: 'i.jsx(ee,{variant:"secondary",onClick:()=>void Ie(!1),disabled:ll,testId:"admin-refresh",children:re?"刷新中…":"刷新"})',
     replace: '',
+  },
+  {
+    name: '25 通知中心移除刷新按钮（已有 120s 自动刷新）',
+    find: ',i.jsx(ee,{variant:"secondary",onClick:()=>void ge(!1),disabled:Y,testId:"notification-refresh",children:Y?"刷新中…":"刷新"})',
+    replace: '',
+  },
+  {
+    name: '29 发布页插入「邀请码形式」下拉选择',
+    find: 'Z.id))})]}),i.jsx(ct,{label:x==="link"',
+    replace: 'Z.id))})]}),i.jsx(SF.InviteFormSelect,{label:"邀请码形式"}),i.jsx(ct,{label:x==="link"',
+  },
+  {
+    name: '30 发布时带上邀请码形式',
+    find: 'const z=await Uf({code:Z,codeType:pe,maxUses:ce,',
+    replace: 'const z=await Uf({code:Z,codeType:pe,form:SF.getInviteForm(),maxUses:ce,',
+  },
+  {
+    name: '31 码库列表合并邀请码形式',
+    find: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);c(J),x($),re(!1),he(!1)',
+    replace: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);await NF.loadInviteForms();c(NF.applyInviteForms(J)),x($),re(!1),he(!1)',
+  },
+  {
+    name: '32 我的发布合并邀请码形式',
+    find: 'const O=await yc(void 0,void 0,"all");y(O.filter(q=>q.publisherId===a.id)),R(!1)',
+    replace: 'const O=await yc(void 0,void 0,"all");await NF.loadInviteForms();y(NF.applyInviteForms(O).filter(q=>q.publisherId===a.id)),R(!1)',
+  },
+  {
+    name: '33 管理台邀请码列表合并邀请码形式',
+    find: 'const[F,Ce,Ct,Pn,An,Mn]=await Promise.all([Yf(),Hf(),Wf(),xs(),wc(),ma(!0)])',
+    replace: 'await NF.loadInviteForms();const[F,Ce,Ct,Pn,An,Mn]=await Promise.all([Yf(),Hf(),Wf(),xs(),wc(),ma(!0)])',
+  },
+  {
+    name: '34 码库 / 管理台卡片显示「邀请码 / 兑换码」徽章',
+    find: 'i.jsx("span",{className:`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${N.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(N.codeType)})',
+    replace: 'i.jsx("span",{className:`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${N.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(N.codeType)}),N.form?i.jsx("span",{className:"inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700",children:kc(N.form)}):null',
+  },
+  {
+    name: '35 我的发布卡片显示「邀请码 / 兑换码」徽章',
+    find: 'i.jsx("span",{className:`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${O.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(O.codeType)})',
+    replace: 'i.jsx("span",{className:`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${O.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(O.codeType)}),O.form?i.jsx("span",{className:"shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700",children:kc(O.form)}):null',
+  },
+  {
+    name: '36 管理台邀请码卡片显示「邀请码 / 兑换码」徽章',
+    find: 'i.jsx("span",{className:`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${h.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(h.codeType)})',
+    replace: 'i.jsx("span",{className:`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${h.codeType==="link"?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700"}`,children:oa(h.codeType)}),h.form?i.jsx("span",{className:"shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700",children:kc(h.form)}):null',
+  },
+  {
+    name: '37 管理台活动卡移除「码管理」按钮',
+    find: 'i.jsx(ee,{onClick:()=>oe(h),testId:`admin-activity-codes-${h.id}`,children:"码管理"}),',
+    replace: '',
+  },
+  {
+    name: '38 管理台移除活动码管理弹窗（入口已下线）',
+    find: ',se?i.jsx(up,{activity:se,onClose:()=>oe(null),onChanged:()=>void Ie(!1)}):null',
+    replace: '',
+  },  {
+    // 「我的」页面的入口栅格：通知中心 / 我的发布 / 管理台 在同一个 children 数组里，
+    // 四个新入口插在数组末尾，PC 端才会和其它入口一起平铺。
+    name: '27 我的页面增加「关于 / 隐私协议 / 使用须知 / 服务条款」入口',
+    find: 'accent:!0}):null]})',
+    replace:
+      'accent:!0}):null,' +
+      'i.jsx(SF.ProfileLegalEntry,{kind:"about"}),' +
+      'i.jsx(SF.ProfileLegalEntry,{kind:"privacy"}),' +
+      'i.jsx(SF.ProfileLegalEntry,{kind:"usage"}),' +
+      'i.jsx(SF.ProfileLegalEntry,{kind:"terms"})' +
+      ']})',
+  },
+  {
+    name: '28 应用容器挂载关于页 / 协议页浮层宿主',
+    find: 'i.jsx(Ep,{open:y,onClose:()=>k(!1)})]}),R&&a?i.jsx(fp,',
+    replace: 'i.jsx(Ep,{open:y,onClose:()=>k(!1)}),i.jsx(SF.LegalHost,{})]}),R&&a?i.jsx(fp,',
+  },
+  {
+    name: '26 码库大标题：无项目名时不显示（避免与下方复制框重复）',
+    find: 'i.jsx("p",{className:`truncate text-[15px] font-semibold ${J?"text-neutral-400 line-through":"text-neutral-900"}`,children:N.projectName||N.code})',
+    replace: 'N.projectName?i.jsx("p",{className:`truncate text-[15px] font-semibold ${J?"text-neutral-400 line-through":"text-neutral-900"}`,children:N.projectName}):null',
   },
   {
     name: '20 管理台统计卡移入「数据概括」标签',
@@ -178,6 +257,14 @@ export const PATCHES = [
 
 export const FN_PATCHES = [
   {
+    // 注意：原函数是 async function Uf(...)，replaceFunction 会保留 'async ' 前缀，
+    // 所以这里只写 function Uf(...)，不要重复写 async。
+    name: '39 发布邀请码时写入「形式」文档（scope=invite_form）',
+    fn: 'Uf',
+    code:
+      'function Uf(a){try{const c=cr(),u=ur(),x=typeof a.expiresAt==="number"&&a.expiresAt>0?a.expiresAt:0,y=typeof a.maxUses==="number"&&a.maxUses>0?Math.floor(a.maxUses):0,k=await window.lingguang.db.execute({sql:"INSERT INTO invites (id, project_name, code, code_type, description, category_id, publisher_id, publisher_name, copy_count, created_at, expires_at, max_uses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",binds:[c,"",a.code.trim(),a.codeType,a.description.trim(),(a.categoryId||"").trim(),a.publisherId,a.publisherName,0,u,x,y],timeoutMs:6e3});if(k.success&&a.form){await window.lingguang.db.execute({sql:"INSERT OR REPLACE INTO app_documents (scope, id, data, updated_at) VALUES (?, ?, ?, ?)",binds:["invite_form",c,JSON.stringify({form:a.form}),Date.now()],timeoutMs:6e3})}return k.success?{ok:!0}:{ok:!1,message:k.message||"发布失败，请稍后重试"}}catch{return{ok:!1,message:"网络异常，请稍后重试"}}}',
+  },
+  {
     name: '06 已读态读取合并数据库缓存',
     fn: 'Xr',
     code: 'function Xr(){const s=new Set;try{const a=window.localStorage.getItem(jc);if(a){const c=JSON.parse(a),u=Array.isArray(c)?c:[];for(const x of u)if(typeof x==="string")s.add(x)}}catch{}try{if(NF&&NF.readCacheIds)NF.readCacheIds().forEach(x=>s.add(x))}catch{}return s}',
@@ -198,6 +285,12 @@ function applyPatches(source) {
   let out = source;
   for (const p of PATCHES) {
     const n = out.split(p.find).length - 1;
+    if (p.replaceAll) {
+      if (n < 1) throw new Error('anchor not found: ' + p.name);
+      out = out.split(p.find).join(p.replace);
+      log('  OK', p.name, '(×' + n + ')');
+      continue;
+    }
     if (n !== 1) throw new Error('anchor not unique: ' + p.name + ' (hits ' + n + ')');
     out = out.replace(p.find, p.replace);
     log('  OK', p.name);
@@ -253,7 +346,7 @@ function buildHtml(withMock) {
   html = html.replace('./assets/index-CyUW4Okg.css', './assets/app.css');
   html = html.replace(
     '</head>',
-    '    <link rel="stylesheet" href="./assets/notify.css">\n    <link rel="stylesheet" href="./assets/pc.css">\n    <link rel="stylesheet" href="./assets/safearea.css">\n</head>',
+    '    <link rel="stylesheet" href="./assets/notify.css">\n    <link rel="stylesheet" href="./assets/pc.css">\n    <link rel="stylesheet" href="./assets/safearea.css">\n    <link rel="stylesheet" href="./assets/dark.css">\n</head>',
   );
   if (withMock) {
     html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
@@ -287,14 +380,26 @@ async function main() {
   fs.copyFileSync(path.join(SRC, 'notify.css'), path.join(DIST, 'assets', 'notify.css'));
   fs.copyFileSync(path.join(SRC, 'pc.css'), path.join(DIST, 'assets', 'pc.css'));
   fs.copyFileSync(path.join(SRC, 'safearea.css'), path.join(DIST, 'assets', 'safearea.css'));
+  fs.copyFileSync(path.join(SRC, 'dark.css'), path.join(DIST, 'assets', 'dark.css'));
   log('[build] 生成 index.html');
   fs.writeFileSync(path.join(DIST, 'index.html'), buildHtml(false));
   fs.mkdirSync(path.join(PREVIEW, 'assets'), { recursive: true });
-  for (const n of ['app.js', 'app.css', 'notify.js', 'site.js', 'notify.css', 'pc.css', 'safearea.css']) {
+  for (const n of ['app.js', 'app.css', 'notify.js', 'site.js', 'notify.css', 'pc.css', 'safearea.css', 'dark.css']) {
     fs.copyFileSync(path.join(DIST, 'assets', n), path.join(PREVIEW, 'assets', n));
   }
   fs.copyFileSync(path.join(DIST, 'base.js'), path.join(PREVIEW, 'base.js'));
   fs.writeFileSync(path.join(PREVIEW, 'index.html'), buildHtml(true));
+  log('[build] preview 自包含（mock 运行时 + wasm）');
+  fs.copyFileSync(path.join(ROOT, 'mock-platform.js'), path.join(PREVIEW, 'mock-platform.js'));
+  fs.cpSync(path.join(ROOT, 'vendor'), path.join(PREVIEW, 'vendor'), { recursive: true });
+  log('[build] 同步根目录演示版（GitHub Pages / Docker / Workers 同源）');
+  for (const f of ['index.html', 'base.js', 'mock-platform.js']) {
+    fs.copyFileSync(path.join(PREVIEW, f), path.join(ROOT, f));
+  }
+  fs.mkdirSync(path.join(ROOT, 'assets'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(PREVIEW, 'assets'))) {
+    fs.copyFileSync(path.join(PREVIEW, 'assets', f), path.join(ROOT, 'assets', f));
+  }
   const unknown = validateClasses();
   log('[build] done');
   if (unknown.length) process.exitCode = 2;

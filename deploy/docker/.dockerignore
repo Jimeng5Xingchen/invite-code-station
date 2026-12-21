@@ -1,0 +1,13 @@
+node_modules
+.git
+.gitignore
+shots
+output
+attachments
+.home
+.archon
+.mavis
+.plugin-cache
+app-v8
+docs
+*.log

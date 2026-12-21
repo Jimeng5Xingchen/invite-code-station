@@ -55,6 +55,8 @@ export const SCOPE = {
   EMAIL_LOG: 'email_log',
   PREF: 'pref',
   READ: 'read_state',
+  // 邀请码的「形式」（邀请码 / 兑换码）—— invites 表没有这一列，存文档
+  INVITE_FORM: 'invite_form',
 };
 
 /** v15 通知类型（与 notifications 表 type 字段一致） */
@@ -148,6 +150,52 @@ function sessionUser() {
   } catch (e) {
     return null;
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * 2.5 邀请码「形式」：invite_form 文档
+ * -------------------------------------------------------------------------
+ * invites 表没有「邀请码 / 兑换码」这一列（也不做 DDL），
+ * 每个邀请码的形式存在 app_documents 的 scope='invite_form' 文档里：
+ *   { scope: 'invite_form', id: <邀请码 id>, data: { form: 'invite' | 'redeem' } }
+ *
+ * 列表渲染时把形式合并到行对象上（row.form），拿不到就不加徽章，
+ * 避免显示成错的默认值。
+ * ------------------------------------------------------------------------- */
+
+let inviteFormMap = null;
+
+/** 一次性拉全量邀请码形式（一条查询，列表共用） */
+export async function loadInviteForms() {
+  try {
+    const r = await sqlQuery(
+      'SELECT id, data FROM app_documents WHERE scope = ?',
+      [SCOPE.INVITE_FORM],
+    );
+    const map = {};
+    if (r && r.ok && Array.isArray(r.data)) {
+      r.data.forEach((row) => {
+        try {
+          const d = JSON.parse(row.data);
+          if (d && d.form) map[row.id] = d.form;
+        } catch (e) {
+          /* 坏数据直接跳过 */
+        }
+      });
+    }
+    inviteFormMap = map;
+    return map;
+  } catch (e) {
+    return {};
+  }
+}
+
+/** 把形式合并到列表行；没取到就不加字段（渲染时按「未知」处理） */
+export function applyInviteForms(rows) {
+  if (!Array.isArray(rows) || !inviteFormMap) return rows;
+  return rows.map((row) =>
+    inviteFormMap[row.id] ? { ...row, form: inviteFormMap[row.id] } : row,
+  );
 }
 
 /* ---------------------------------------------------------------------------

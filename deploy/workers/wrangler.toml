@@ -1,0 +1,20 @@
+# 邀请码分享站 · Cloudflare Workers 部署配置
+# ---------------------------------------------------------------------------
+# 站点本体是纯静态单页应用，由 Workers Static Assets 托管；
+# 本 worker 只负责健康检查与统一响应头，路由回退交给下面的 not_found_handling。
+#
+# 部署前先构建演示版产物（会生成 preview/ 目录）：
+#   node tools/build.mjs
+# ---------------------------------------------------------------------------
+
+name = "invite-code-station"
+main = "src/index.js"
+compatibility_date = "2025-05-05"
+
+# 静态资源：目录相对本 wrangler.toml，即仓库根的 preview/（演示版）
+[assets]
+directory = "../../preview"
+binding = "ASSETS"
+
+# 单页应用：找不到的路径回落到 index.html
+not_found_handling = "single-page-application"

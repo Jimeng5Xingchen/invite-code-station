@@ -4,10 +4,11 @@
  * 与 notify.jsx 共用同一套存储层（app_documents 单表文档模型）。
  *
  * 本模块提供：
- *   · 站点设置：站点名称、logo、站点介绍（文字 + 配图）、基础显示开关
+ *   · 站点设置：站点名称、logo、站点介绍、基础显示开关
  *   · 初始化部署引导：首次进入自动进入 3 步向导，管理台可重新运行
  *   · 认证增强：邮箱验证码登录 / 验证码注册 / 忘记密码（需邮件通道可用）
  *   · 用户设置：修改密码、账号邮箱
+ *   · 关于页 / 隐私协议 / 使用须知 / 服务条款：内容在管理台维护，用户侧可读
  *
  * 重要约束：
  *   · 「邮箱验证码登录」「忘记密码」依赖邮件通道；未配置可用通道时**隐藏入口**。
@@ -52,18 +53,167 @@ function h(type, props) {
  * 1. 常量
  * ------------------------------------------------------------------------- */
 
+/**
+ * 三个协议：隐私协议 / 使用须知 / 服务条款。
+ * 内容存在站点设置文档的 agreements 字段里（scope=settings, id=site）。
+ */
+const AGREEMENT_META = {
+  privacy: {
+    key: 'privacy',
+    label: '隐私协议',
+    desc: '我们如何收集与使用你的信息',
+    template: [
+      '一、我们收集的信息',
+      '当你注册账号时，我们会保存你的用户名、邮箱与注册时间；你发布的邀请码会关联到该账号。',
+      '',
+      '二、信息的用途',
+      '上述信息仅用于账号登录、邀请码归属判定与站内通知，不会出售，也不会分享给第三方。',
+      '',
+      '三、你的控制权',
+      '你可以在「用户设置」中修改昵称与简介，也可以注销账号；邮件通知订阅可随时关闭。',
+      '',
+      '四、联系方式',
+      '如对隐私处理有疑问，请通过站点联系方式与我们联系。',
+    ].join('\n'),
+  },
+  usage: {
+    key: 'usage',
+    label: '使用须知',
+    desc: '发布与使用邀请码的注意事项',
+    template: [
+      '一、发布须知',
+      '请勿发布违法违规、欺诈、侵权或含有害信息的邀请码与链接。',
+      '',
+      '二、使用须知',
+      '邀请码的有效期、限用次数以卡片上标注为准；过期或达到上限后不再展示与复制。',
+      '',
+      '三、账号安全',
+      '请妥善保管账号与密码；不要在公共设备上登录后忘记退出。',
+      '',
+      '四、违规处理',
+      '违反发布须知的发布内容会被移除，相关账号可能被封禁。',
+    ].join('\n'),
+  },
+  terms: {
+    key: 'terms',
+    label: '服务条款',
+    desc: '使用本站服务需遵守的条款',
+    template: [
+      '一、服务说明',
+      '本站提供邀请码的发布、展示与复制功能，不代发任何奖励。',
+      '',
+      '二、用户责任',
+      '用户对自身发布的内容负责，并同意本站依据隐私协议处理其账号信息。',
+      '',
+      '三、协议变更',
+      '本条款可能随功能调整而更新，更新后的版本与生效时间会在本页标注。',
+      '',
+      '四、终止服务',
+      '违反使用须知的账号将被限制使用或封禁。',
+    ].join('\n'),
+  },
+};
+
+const AGREEMENT_KEYS = ['privacy', 'usage', 'terms'];
+
 const DEFAULT_SITE = {
   siteName: '邀请码分享站',
   siteLogo: '',
   siteIntro: '发布你手中的邀请码，也让别人分享给你。',
-  siteIntroImage: '',
   showSiteBar: true,
   showIntroOnLogin: true,
   emailWhitelist: [],
   emailWhitelistOnly: false,
+  aboutEnabled: true,
+  aboutContent: '',
+  aboutContact: '',
+  agreements: {},
   initialized: false,
   updatedAt: 0,
 };
+
+/** 某一份协议的默认内容 */
+function defaultAgreement(key) {
+  const meta = AGREEMENT_META[key];
+  return {
+    enabled: true,
+    content: meta ? meta.template : '',
+    version: '1.0',
+    updatedAt: 0,
+    history: [],
+  };
+}
+
+/**
+ * 把站点设置文档补齐到当前结构。
+ * 老文档里没有 about* / agreements 字段，这里逐项兜底，避免读到 undefined。
+ */
+function normalizeSite(doc) {
+  const base = { ...DEFAULT_SITE, ...(doc || {}) };
+  const saved = (doc && doc.agreements) || {};
+  const agreements = {};
+  for (const key of AGREEMENT_KEYS) {
+    const item = saved[key] || {};
+    agreements[key] = {
+      ...defaultAgreement(key),
+      ...item,
+      history: Array.isArray(item.history) ? item.history.slice(-10) : [],
+    };
+  }
+  base.agreements = agreements;
+  return base;
+}
+
+/** 站点设置的进程内缓存：多个入口共用一份，避免每个组件都去查一次库 */
+let siteCache = null;
+let siteCacheStamp = 0;
+const siteListeners = [];
+
+function notifySite(value) {
+  siteCache = value;
+  siteCacheStamp = Date.now();
+  siteListeners.slice().forEach((fn) => fn(value));
+}
+
+async function loadSiteSettings(force) {
+  if (!force && siteCache && Date.now() - siteCacheStamp < 2000) return siteCache;
+  const value = await getSiteSettings();
+  notifySite(value);
+  return value;
+}
+
+/** 日期格式化（协议版本 / 更新时间） */
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * 保存前比对协议正文：改了才更新 updatedAt 并追加一条变更记录。
+ * 版本号留空时沿用旧版本号。
+ */
+function withAgreementUpdates(current, origin) {
+  const next = { ...current, agreements: { ...(current.agreements || {}) } };
+  for (const key of AGREEMENT_KEYS) {
+    const item = current.agreements[key] || defaultAgreement(key);
+    const old = (origin && origin.agreements && origin.agreements[key]) || {};
+    const changed = String(item.content || '') !== String(old.content || '');
+    const version = String(item.version || '').trim() || old.version || '1.0';
+    const history = Array.isArray(old.history) ? old.history.slice() : [];
+    if (changed) {
+      history.push({ version, updatedAt: now() });
+    }
+    next.agreements[key] = {
+      ...item,
+      version,
+      updatedAt: changed ? now() : old.updatedAt || 0,
+      history: history.slice(-10),
+    };
+  }
+  return next;
+}
 
 const OTP_TTL = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -113,9 +263,9 @@ export async function getSiteSettings() {
   const store = await getStore();
   try {
     const doc = await store.get(SCOPE.SETTINGS, 'site');
-    return { ...DEFAULT_SITE, ...(doc || {}) };
+    return normalizeSite(doc);
   } catch (e) {
-    return { ...DEFAULT_SITE };
+    return normalizeSite(null);
   }
 }
 
@@ -125,6 +275,7 @@ export async function saveSiteSettings(patch) {
   const next = { ...current, ...patch, updatedAt: now() };
   delete next.id;
   await store.put(SCOPE.SETTINGS, 'site', next);
+  notifySite(normalizeSite(next));
   return next;
 }
 
@@ -596,14 +747,6 @@ export function SiteBrand({ variant, site }) {
         <p className="mt-2 text-[14px] leading-relaxed text-neutral-500" data-testid="site-intro">
           {s.siteIntro}
         </p>
-      ) : null}
-      {hero && s.siteIntroImage ? (
-        <img
-          src={s.siteIntroImage}
-          alt="站点介绍"
-          className="mt-4 w-full rounded-2xl object-cover"
-          data-testid="site-intro-image"
-        />
       ) : null}
     </div>
   );
@@ -1684,15 +1827,6 @@ export function OnboardingWizard({ onDone, mode }) {
                   onChange={(v) => setSiteField({ siteLogo: v })}
                   testId="wizard-logo"
                 />
-                <div className="mt-4">
-                  <ImagePicker
-                    label="站点介绍配图"
-                    value={site.siteIntroImage}
-                    onChange={(v) => setSiteField({ siteIntroImage: v })}
-                    testId="wizard-intro-image"
-                    ratio="h-20 w-32"
-                  />
-                </div>
               </div>
             </>
           ) : null}
@@ -2275,12 +2409,16 @@ export function AdminSitePanel() {
   const toastCtx = useToast();
   const toast = toastCtx.show;
   const [site, setSite] = React.useState(null);
+  const [origin, setOrigin] = React.useState(null);
   const [saving, setSaving] = React.useState(false);
   const [wizard, setWizard] = React.useState(false);
   const [wlInput, setWlInput] = React.useState('');
 
   React.useEffect(() => {
-    getSiteSettings().then(setSite);
+    getSiteSettings().then((s) => {
+      setSite(s);
+      setOrigin(s);
+    });
   }, []);
 
   if (!site) {
@@ -2311,7 +2449,10 @@ export function AdminSitePanel() {
 
   const save = async () => {
     setSaving(true);
-    await saveSiteSettings(site);
+    const next = withAgreementUpdates(site, origin);
+    await saveSiteSettings(next);
+    setSite(next);
+    setOrigin(next);
     setSaving(false);
     if (toast) toast('站点设置已保存');
   };
@@ -2345,15 +2486,6 @@ export function AdminSitePanel() {
             testId="site-logo"
           />
         </div>
-        <div className="mt-4">
-          <ImagePicker
-            label="站点介绍配图"
-            value={site.siteIntroImage}
-            onChange={(v) => set({ siteIntroImage: v })}
-            testId="site-intro-image"
-            ratio="h-20 w-32"
-          />
-        </div>
       </div>
 
       <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
@@ -2373,6 +2505,106 @@ export function AdminSitePanel() {
             onChange={(v) => set({ showIntroOnLogin: v })}
             testId="site-show-intro"
           />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
+        <p className="text-[15px] font-semibold text-neutral-900">关于页</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
+          「我的」页面里的「关于本站」入口。关闭后该入口不再显示，协议入口由各自的开关控制。
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          <Switch
+            label="在「我的」中显示关于页"
+            hint="关闭后「关于本站」入口不再显示；三个协议各有独立开关"
+            checked={site.aboutEnabled !== false}
+            onChange={(v) => set({ aboutEnabled: v })}
+            testId="site-about-enabled"
+          />
+          <UI.Textarea
+            label="关于页补充说明"
+            value={site.aboutContent}
+            onChange={(v) => set({ aboutContent: v })}
+            placeholder="例如：本站只做邀请码的发布与展示，不代发任何奖励。"
+            testId="site-about-content"
+          />
+          <UI.Input
+            label="联系方式"
+            value={site.aboutContact}
+            onChange={(v) => set({ aboutContact: v })}
+            placeholder="邮箱或微信，选填"
+            testId="site-about-contact"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
+        <p className="text-[15px] font-semibold text-neutral-900">协议与须知</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
+          隐私协议、使用须知、服务条款的正文与版本在这里维护。正文改动并保存后，
+          「我的」里的对应页面立即显示新内容，并自动记录新的更新时间与版本。
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          {AGREEMENT_KEYS.map((key) => {
+            const item = site.agreements[key] || defaultAgreement(key);
+            const patchAgreement = (patch) =>
+              set({
+                agreements: {
+                  ...site.agreements,
+                  [key]: { ...item, ...patch },
+                },
+              });
+            return (
+              <div
+                key={key}
+                className="rounded-xl border border-neutral-100 bg-neutral-50 p-3"
+                data-testid={`site-agreement-${key}`}
+              >
+                <Switch
+                  label={AGREEMENT_META[key].label}
+                  hint={`在「我的」中显示「${AGREEMENT_META[key].label}」入口`}
+                  checked={item.enabled !== false}
+                  onChange={(v) => patchAgreement({ enabled: v })}
+                  testId={`site-agreement-${key}-enabled`}
+                />
+                <div className="mt-3">
+                  <UI.Input
+                    label="版本号"
+                    value={item.version}
+                    onChange={(v) => patchAgreement({ version: v })}
+                    placeholder="1.0"
+                    testId={`site-agreement-${key}-version`}
+                  />
+                </div>
+                <div className="mt-3">
+                  <UI.Textarea
+                    label="协议正文"
+                    value={item.content}
+                    onChange={(v) => patchAgreement({ content: v })}
+                    placeholder="支持换行分段"
+                    testId={`site-agreement-${key}-content`}
+                  />
+                </div>
+                <p className="mt-2 text-[12px] text-neutral-400">
+                  {item.updatedAt
+                    ? `最近更新：${fmtDate(item.updatedAt)}`
+                    : '尚未修改过内容'}
+                </p>
+                {item.history && item.history.length ? (
+                  <div className="mt-1 flex flex-col gap-1">
+                    {item.history
+                      .slice()
+                      .reverse()
+                      .map((entry, i) => (
+                        <p key={`${entry.updatedAt}-${i}`} className="text-[12px] text-neutral-400">
+                          v{entry.version} · {fmtDate(entry.updatedAt)} 更新
+                        </p>
+                      ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -2462,7 +2694,454 @@ export function AdminSitePanel() {
 }
 
 /* ---------------------------------------------------------------------------
- * 7. 装配
+ * 7. 关于页 / 隐私协议 / 使用须知 / 服务条款
+ * ------------------------------------------------------------------------- */
+
+/** 当前打开的协议页（模块级状态，页面组件订阅） */
+let legalPage = null;
+const legalListeners = [];
+
+function setLegalPage(key) {
+  legalPage = key || null;
+  legalListeners.slice().forEach((fn) => fn(legalPage));
+}
+
+/** 打开某一页：about / privacy / usage / terms */
+export function openLegalPage(key) {
+  setLegalPage(key);
+}
+
+/** 入口图标（描边风格与应用内入口一致） */
+function legalIcon(kind) {
+  const d = {
+    about: 'M12 16v-4M12 8h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+    privacy: 'M12 3 4 6v6c0 4.4 3.1 8.2 8 9 4.9-.8 8-4.6 8-9V6l-8-3Z',
+    usage: 'M12 8v5M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+    terms: 'M7 3h7l5 5v13H7V3ZM14 3v5h5M10 13h6M10 17h6',
+  };
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={d[kind] || d.about} />
+    </svg>
+  );
+}
+
+/** 入口卡片，样式与应用内「我的」页面的入口卡片保持一致 */
+function EntryCard({ icon, iconBg, iconColor, title, desc, onClick, testId }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testId}
+      className="flex w-full items-center gap-3 rounded-2xl border border-neutral-100 bg-white p-4 text-left shadow-sm transition-colors hover:bg-neutral-50"
+    >
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconBg} ${iconColor}`}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-neutral-900">{title}</span>
+        <span className="block truncate text-[12px] text-neutral-500">{desc}</span>
+      </span>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#A8A29E"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </button>
+  );
+}
+
+/** 关于页 / 协议页正文 */
+function LegalOverlay({ page, onClose }) {
+  const [site, setSite] = React.useState(siteCache);
+  React.useEffect(() => {
+    const fn = (value) => setSite(value);
+    siteListeners.push(fn);
+    loadSiteSettings().then(fn);
+    return () => {
+      const i = siteListeners.indexOf(fn);
+      if (i >= 0) siteListeners.splice(i, 1);
+    };
+  }, []);
+
+  const s = site || DEFAULT_SITE;
+  const meta = AGREEMENT_META[page] || null;
+  const item = page !== 'about' ? s.agreements[page] : null;
+
+  return (
+    <div
+      className="page-safe-top fixed inset-0 z-[90] overflow-y-auto bg-[#F7F5F1] px-5 pb-16"
+      data-testid={`legal-page-${page}`}
+    >
+      <div className="mb-4 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onClose}
+          data-testid="legal-back"
+          aria-label="返回"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium tracking-wide text-emerald-800">
+            {page === 'about' ? 'ABOUT' : 'LEGAL'}
+          </p>
+          <h1 className="mt-0.5 text-[22px] font-semibold text-neutral-900">
+            {page === 'about' ? '关于本站' : meta ? meta.label : ''}
+          </h1>
+        </div>
+      </div>
+
+      {page === 'about' ? (
+        <div className="flex flex-col gap-3" data-testid="legal-about">
+          <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
+            <div className="flex items-center gap-3">
+              {s.siteLogo ? (
+                <img src={s.siteLogo} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-[16px] font-semibold text-white">
+                  {(s.siteName || '站').slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-neutral-900">
+                  {s.siteName || '邀请码分享站'}
+                </p>
+                <p className="mt-0.5 text-[12px] text-neutral-400">应用版本 v15</p>
+              </div>
+            </div>
+            {s.siteIntro ? (
+              <p className="mt-3 text-[13px] leading-relaxed text-neutral-600" data-testid="legal-about-intro">
+                {s.siteIntro}
+              </p>
+            ) : null}
+            {s.aboutContent ? (
+              <p className="nf-doc mt-3 text-[13px] leading-relaxed text-neutral-600" data-testid="legal-about-content">
+                {s.aboutContent}
+              </p>
+            ) : null}
+            {s.aboutContact ? (
+              <p className="mt-3 text-[12px] text-neutral-400" data-testid="legal-about-contact">
+                联系方式：{s.aboutContact}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
+            <p className="text-[14px] font-medium text-neutral-900">协议与须知</p>
+            <div className="mt-3 flex flex-col gap-2">
+              {AGREEMENT_KEYS.map((key) => {
+                const a = s.agreements[key];
+                if (!a || a.enabled === false) return null;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setLegalPage(key)}
+                    data-testid={`legal-go-${key}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-neutral-100 bg-white px-3.5 py-3 text-left transition-colors hover:bg-neutral-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-medium text-neutral-900">
+                        {AGREEMENT_META[key].label}
+                      </span>
+                      <span className="block text-[12px] text-neutral-400">
+                        {a.updatedAt
+                          ? `v${a.version || '1.0'} · ${fmtDate(a.updatedAt)} 更新`
+                          : `v${a.version || '1.0'} · 尚未更新`}
+                      </span>
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#A8A29E"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                );
+              })}
+              {!AGREEMENT_KEYS.some((key) => s.agreements[key] && s.agreements[key].enabled !== false) ? (
+                <p className="text-[12px] text-neutral-400">暂未发布任何协议</p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3" data-testid={`legal-doc-${page}`}>
+          <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[14px] font-medium text-neutral-900">{meta ? meta.label : ''}</p>
+              <span className="nf-tag nf-tag-neutral">v{item && item.version ? item.version : '1.0'}</span>
+            </div>
+            {item && item.updatedAt ? (
+              <p className="mt-1 text-[12px] text-neutral-400" data-testid={`legal-updated-${page}`}>
+                最近更新：{fmtDate(item.updatedAt)}
+              </p>
+            ) : null}
+            {!item || item.enabled === false ? (
+              <p className="mt-3 text-[13px] text-neutral-400">该协议当前未发布。</p>
+            ) : item.content ? (
+              <p
+                className="nf-doc mt-3 text-[13px] leading-relaxed text-neutral-700"
+                data-testid={`legal-content-${page}`}
+              >
+                {item.content}
+              </p>
+            ) : (
+              <p className="mt-3 text-[13px] text-neutral-400">暂未发布内容。</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setLegalPage('about')}
+            data-testid="legal-back-about"
+            className="rounded-xl border border-neutral-100 bg-white px-3.5 py-2.5 text-left text-[13px] text-neutral-600 transition-colors hover:bg-neutral-50"
+          >
+            返回关于页
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 协议页宿主：挂在应用容器里，页面状态变化时渲染浮层 */
+export function LegalHost() {
+  const [page, setPage] = React.useState(legalPage);
+  React.useEffect(() => {
+    const fn = (key) => setPage(key);
+    legalListeners.push(fn);
+    return () => {
+      const i = legalListeners.indexOf(fn);
+      if (i >= 0) legalListeners.splice(i, 1);
+    };
+  }, []);
+  if (!page) return null;
+  return <LegalOverlay page={page} onClose={() => setLegalPage(null)} />;
+}
+
+/**
+ * 「我的」页面里的入口（关于 / 隐私协议 / 使用须知 / 服务条款）。
+ * 每个入口独立成一项，PC 端的多列栅格才会把它们平铺开。
+ */
+export function ProfileLegalEntry({ kind }) {
+  const [site, setSite] = React.useState(siteCache);
+  React.useEffect(() => {
+    const fn = (value) => setSite(value);
+    siteListeners.push(fn);
+    loadSiteSettings().then(fn);
+    return () => {
+      const i = siteListeners.indexOf(fn);
+      if (i >= 0) siteListeners.splice(i, 1);
+    };
+  }, []);
+
+  if (!site) return null;
+  const s = site;
+
+  if (kind === 'about') {
+    if (s.aboutEnabled === false) return null;
+    return (
+      <EntryCard
+        icon={legalIcon('about')}
+        iconBg="bg-emerald-50"
+        iconColor="text-emerald-700"
+        title="关于本站"
+        desc="站点信息、版本与协议入口"
+        onClick={() => openLegalPage('about')}
+        testId="profile-about-entry"
+      />
+    );
+  }
+
+  const item = s.agreements[kind];
+  if (!item || item.enabled === false) return null;
+  const meta = AGREEMENT_META[kind];
+  return (
+    <EntryCard
+      icon={legalIcon(kind)}
+      iconBg="bg-sky-50"
+      iconColor="text-sky-700"
+      title={meta ? meta.label : kind}
+      desc={meta ? meta.desc : ''}
+      onClick={() => openLegalPage(kind)}
+      testId={`profile-${kind}-entry`}
+    />
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. 发布页 · 邀请码形式（邀请码 / 兑换码）
+ * -------------------------------------------------------------------------
+ * 交互参考 iOS 设置里的下拉选择：
+ *   折叠态 = 一行，左边标题、右边当前值 + 箭头
+ *   展开态 = 浮层面板，选项竖排，当前选中项高亮并带对勾，点选后自动收起
+ *
+ * 选中值放在模块级变量里（inviteForm），发布时由补丁读取后写进数据库，
+ * 因此不需要改应用原本的组件 state 结构。
+ * ------------------------------------------------------------------------- */
+
+let inviteForm = 'invite';
+
+/** 当前选择的邀请码形式 */
+export function getInviteForm() {
+  return inviteForm === 'redeem' ? 'redeem' : 'invite';
+}
+
+const INVITE_FORM_OPTIONS = [
+  {
+    value: 'invite',
+    label: '邀请码',
+    desc: '分享给好友使用的邀请码',
+  },
+  {
+    value: 'redeem',
+    label: '兑换码',
+    desc: '按兑换流程领取的兑换码',
+  },
+];
+
+/** 发布页的「邀请码形式」下拉选择 */
+export function InviteFormSelect({ label }) {
+  const [value, setValue] = React.useState(inviteForm);
+  const [open, setOpen] = React.useState(false);
+  const boxRef = React.useRef(null);
+
+  // 点浮层外面收起
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (event) => {
+      const el = boxRef.current;
+      if (el && !el.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('touchstart', onDoc);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('touchstart', onDoc);
+    };
+  }, [open]);
+
+  const current =
+    INVITE_FORM_OPTIONS.find((item) => item.value === value) ||
+    INVITE_FORM_OPTIONS[0];
+
+  return (
+    <div className="relative" ref={boxRef} data-testid="publish-form-select">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        data-testid="publish-form-trigger"
+        aria-expanded={open ? 'true' : 'false'}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-left transition-colors"
+      >
+        <span className="min-w-0">
+          <span className="block text-[13px] font-medium text-neutral-700">{label}</span>
+          <span
+            className="mt-0.5 block text-[14px] text-neutral-900"
+            data-testid="publish-form-value"
+          >
+            {current.label}
+          </span>
+        </span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#A8A29E"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={open ? 'rotate-180' : ''}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open ? (
+        <div
+          className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-neutral-100 bg-white py-1 shadow-lg"
+          data-testid="publish-form-menu"
+        >
+          {INVITE_FORM_OPTIONS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => {
+                inviteForm = item.value;
+                setValue(item.value);
+                setOpen(false);
+              }}
+              data-testid={`publish-form-option-${item.value}`}
+              className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-neutral-50 ${
+                item.value === value ? 'text-emerald-700' : 'text-neutral-700'
+              }`}
+            >
+              <span className="min-w-0">
+                <span className="block text-[14px] font-medium">{item.label}</span>
+                <span className="block text-[11px] text-neutral-400">{item.desc}</span>
+              </span>
+              {item.value === value ? (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. 装配
  * ------------------------------------------------------------------------- */
 
 export function init(deps) {

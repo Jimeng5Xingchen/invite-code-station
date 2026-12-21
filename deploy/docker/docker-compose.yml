@@ -1,0 +1,16 @@
+# 邀请码分享站 · Docker Compose
+# ---------------------------------------------------------------------------
+#   docker compose -f deploy/docker/docker-compose.yml up -d --build
+#   浏览器打开 http://localhost:8080
+# ---------------------------------------------------------------------------
+
+services:
+  invite-code-station:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: invite-code-station:latest
+    container_name: invite-code-station
+    ports:
+      - "8080:80"
+    restart: unless-stopped
