@@ -562,22 +562,31 @@ function ImagePicker({ label, value, onChange, testId, ratio }) {
         sourceType: ["album", "camera"],
         sizeType: ["original"]
       });
-      const file = picked && picked.tempFiles && picked.tempFiles[0];
-      if (!file || !file.path) {
+      const file = picked && picked.tempFiles && picked.tempFiles[0] || picked && picked.files && picked.files[0] || null;
+      const filePath = file && (file.path || file.filePath || file.url) || picked && picked.tempFilePaths && picked.tempFilePaths[0] || (typeof picked === "string" ? picked : "") || "";
+      if (!filePath) {
         setBusy(false);
         return;
       }
-      if (file.size > 2 * 1024 * 1024) {
+      const size = file && Number(file.size);
+      if (size && size > 2 * 1024 * 1024) {
         setBusy(false);
         if (toast) toast("\u56FE\u7247\u8F83\u5927\uFF0C\u8BF7\u9009\u62E9 2MB \u4EE5\u5185\u7684\u56FE\u7247");
         return;
       }
-      const res = await API.uploadImage({ filePath: file.path, compress: "auto" });
-      if (!res || !res.url) throw new Error("no url");
-      onChange(res.url);
+      if (/^(data:|https?:|blob:)/i.test(filePath)) {
+        onChange(filePath);
+        if (toast) toast("\u56FE\u7247\u5DF2\u9009\u62E9\uFF0C\u8BB0\u5F97\u4FDD\u5B58");
+        setBusy(false);
+        return;
+      }
+      const res = await API.uploadImage({ filePath, compress: "auto" });
+      const url = res && typeof res === "string" && res || res && (res.url || res.link || res.path) || res && res.data && (res.data.url || res.data.link || res.data.path) || "";
+      if (!url) throw new Error("no url");
+      onChange(url);
       if (toast) toast("\u56FE\u7247\u5DF2\u4E0A\u4F20\uFF0C\u8BB0\u5F97\u4FDD\u5B58");
     } catch (e) {
-      if (toast) toast("\u56FE\u7247\u4E0A\u4F20\u5931\u8D25");
+      if (toast) toast("\u56FE\u7247\u4E0A\u4F20\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u6216\u66F4\u6362\u56FE\u7247");
     } finally {
       setBusy(false);
     }
@@ -1397,7 +1406,6 @@ function OnboardingWizard({ onDone, mode }) {
   const finish = async (skipAccount) => {
     setBusy(true);
     try {
-      await saveSiteSettings({ ...site, initialized: true });
       let created = null;
       if (!skipAccount && admin.username && admin.password) {
         if (admin.password !== admin.confirm) {
@@ -1418,6 +1426,7 @@ function OnboardingWizard({ onDone, mode }) {
         }
         created = res.user;
       }
+      await saveSiteSettings({ ...site, initialized: true });
       if (created) {
         API.setSession(created);
         setFinished(true);

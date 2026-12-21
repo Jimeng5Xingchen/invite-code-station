@@ -740,22 +740,45 @@ function ImagePicker({ label, value, onChange, testId, ratio }) {
         sourceType: ['album', 'camera'],
         sizeType: ['original'],
       });
-      const file = picked && picked.tempFiles && picked.tempFiles[0];
-      if (!file || !file.path) {
+      // 平台选图返回结构存在差异：tempFiles[].path / tempFilePaths[] / files[].path / 直接 url
+      const file =
+        (picked && picked.tempFiles && picked.tempFiles[0]) ||
+        (picked && picked.files && picked.files[0]) ||
+        null;
+      const filePath =
+        (file && (file.path || file.filePath || file.url)) ||
+        (picked && picked.tempFilePaths && picked.tempFilePaths[0]) ||
+        (typeof picked === 'string' ? picked : '') ||
+        '';
+      if (!filePath) {
         setBusy(false);
         return;
       }
-      if (file.size > 2 * 1024 * 1024) {
+      const size = file && Number(file.size);
+      if (size && size > 2 * 1024 * 1024) {
         setBusy(false);
         if (toast) toast('图片较大，请选择 2MB 以内的图片');
         return;
       }
-      const res = await API.uploadImage({ filePath: file.path, compress: 'auto' });
-      if (!res || !res.url) throw new Error('no url');
-      onChange(res.url);
+      // 选图若直接给出可用 url（data: / http(s):），无需再上传
+      if (/^(data:|https?:|blob:)/i.test(filePath)) {
+        onChange(filePath);
+        if (toast) toast('图片已选择，记得保存');
+        setBusy(false);
+        return;
+      }
+      const res = await API.uploadImage({ filePath, compress: 'auto' });
+      // 上传返回结构：{url} / {data:{url}} / 直接 url 字符串
+      const url =
+        (res && typeof res === 'string' && res) ||
+        (res && (res.url || res.link || res.path)) ||
+        (res && res.data && (res.data.url || res.data.link || res.data.path)) ||
+        '';
+      if (!url) throw new Error('no url');
+      onChange(url);
       if (toast) toast('图片已上传，记得保存');
     } catch (e) {
-      if (toast) toast('图片上传失败');
+      if (toast) toast('图片上传失败，请重试或更换图片');
     } finally {
       setBusy(false);
     }
@@ -1813,7 +1836,8 @@ export function OnboardingWizard({ onDone, mode }) {
   const finish = async (skipAccount) => {
     setBusy(true);
     try {
-      await saveSiteSettings({ ...site, initialized: true });
+      // 校验与创建账号必须先完成，全部通过后再写 initialized=true，
+      // 否则一旦中途失败，站点会被误标记为“已初始化”，重新打开就再也进不了引导页，卡在半途。
       let created = null;
       if (!skipAccount && admin.username && admin.password) {
         if (admin.password !== admin.confirm) {
@@ -1834,6 +1858,8 @@ export function OnboardingWizard({ onDone, mode }) {
         }
         created = res.user;
       }
+      // 走到这里表示配置有效：先落库站点信息并标记初始化完成
+      await saveSiteSettings({ ...site, initialized: true });
       if (created) {
         API.setSession(created);
         setFinished(true);

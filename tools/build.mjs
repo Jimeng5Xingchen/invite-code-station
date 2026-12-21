@@ -106,9 +106,9 @@ export const PATCHES = [
     replace: 'const z=await Uf({code:Z,codeType:pe,form:SF.getInviteForm(),maxUses:ce,',
   },
   {
-    name: '31 码库列表合并邀请码形式',
+    name: '31 码库列表合并邀请码形式（分类筛选同步过滤演示数据）',
     find: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);c(J),x($),re(!1),he(!1)',
-    replace: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);await NF.loadInviteForms();c(await SF.filterDemoRows(NF.applyInviteForms(J))),x($),re(!1),he(!1)',
+    replace: 'const[J,$]=await Promise.all([yc(y,R,L,b),xs()]);await NF.loadInviteForms();c(await SF.filterDemoRows(NF.applyInviteForms(J))),x(await SF.filterDemoRows($)),re(!1),he(!1)',
   },
   {
     name: '32 我的发布合并邀请码形式',
@@ -228,9 +228,19 @@ export const PATCHES = [
     replace: 'ge=async z=>{z?M(!0):O(!0);await NF.hydrateReadState();V(Xr());const fe=await ma(!1);',
   },
   {
-    name: '08 我的页面未读数走数据库',
+    name: '08 我的页面未读数走数据库（同时过滤演示通知）',
     find: 'ma(!1).then(M=>{if(!b||!M)return;const Y=Xr();L(M.filter(O=>!Y.has(O.id)).length)})',
-    replace: 'NF.hydrateReadState().then(()=>ma(!1)).then(M=>{if(!b||!M)return;const Y=Xr();L(M.filter(O=>!Y.has(O.id)).length)})',
+    replace: 'NF.hydrateReadState().then(()=>ma(!1)).then(M=>{if(!b||!M)return;const Y=Xr();L((M.filter(O=>!Y.has(O.id))).filter(O=>!SF.isDemoRecord(O&&O.id)).length)})',
+  },
+  {
+    name: '46 编辑邀请码弹窗分类下拉过滤演示数据',
+    find: 'xs().then(ae)',
+    replace: 'xs().then(async v=>ae(await SF.filterDemoRows(v)))',
+  },
+  {
+    name: '47 分类管理列表过滤演示数据',
+    find: 'xs().then(q)',
+    replace: 'xs().then(async v=>q(await SF.filterDemoRows(v)))',
   },
   {
     name: '09 发布通知时触发邮件入队',
