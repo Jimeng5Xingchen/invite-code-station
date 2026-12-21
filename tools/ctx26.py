@@ -1,0 +1,7 @@
+s=open('/workspace/dist/assets/app.js',encoding='utf-8').read()
+print('items-end 出现:', s.count('flex items-end justify-center sm:items-center'))
+print('rounded-t-2xl 弹窗:', s.count('relative w-full max-w-[420px] rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl'))
+print('其它 items-end:', s.count('items-end'))
+i=s.find('function Pt(')
+print('=== Pt (Confirm) ===')
+print(s[i:i+800] if i>=0 else 'NOT FOUND')

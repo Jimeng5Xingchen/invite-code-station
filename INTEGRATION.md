@@ -1298,3 +1298,79 @@ await enableDemo(page);   // 打开演示模式并重载
    `filterDemoRows`、`demoSqlFilter`，以及管理台的开关与「演示」徽章；
 2. 应用补丁 31 / 32 / 40 / 41 / 42；
 3. 演示环境的种子 id 若与本表不同，改 `DEMO_RECORD_IDS` 即可。
+
+## 25. 弹窗统一为居中样式
+
+### 25.1 改动
+
+应用的 Modal 组件（宿主符号 `bn`）移动端是**底部抽屉**：
+
+```jsx
+// 改前
+<div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center">
+  <div className="absolute inset-0 bg-neutral-900/40" onClick={onClose} />
+  <div className="relative w-full max-w-[420px] rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+```
+
+也就是 `items-end`（贴底）+ 只有上圆角，手机上从底部滑出。
+现在统一改成**居中弹窗**：
+
+```jsx
+// 改后
+<div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+  <div className="absolute inset-0 bg-neutral-900/40" onClick={onClose} />
+  <div className="relative nf-modal-panel w-full max-w-[420px] rounded-2xl bg-white p-5 shadow-xl">
+```
+
+* `items-center`：上下居中，不再贴底；
+* `p-4`：容器内边距 → 手机上左右各留 16px，成为一张居中的卡片（不是通栏）；
+* `rounded-2xl`：四角圆角；
+* `nf-modal-panel`：自有类，`max-height: calc(100vh - 32px)` + 内部滚动，
+  避免「新建活动项目源」「发布通知」这类长表单在小屏被截断。
+
+### 25.2 影响范围
+
+所有走 Modal 组件的弹窗一次性生效（它们共用同一个组件）：
+
+| 弹窗 | 入口 |
+| --- | --- |
+| 新建分类 / 编辑分类 | 管理台 → 分类管理 |
+| 新建活动项目源 / 编辑 | 管理台 → 活动管理 |
+| 发布通知 / 编辑通知 | 管理台 → 通知管理 |
+| 编辑邀请码 | 码库 / 我的发布 / 管理台码库管理 |
+| 创建用户 | 管理台 → 用户管理 |
+| 修改密码 / 账号邮箱 | 用户设置 |
+| 分享邀请码 | 码库页分享按钮 |
+| 删除确认 | 各处删除按钮（确认框同样走 Modal） |
+
+PC 端（原本就是 `sm:items-center` 居中）只有圆角与留白的变化，视觉基本不变。
+
+### 25.3 接入方式
+
+两条补丁即可，不用改业务代码：
+
+```js
+// build.mjs 的 PATCHES
+{
+  name: '43 Modal 容器改为居中（去掉底部对齐）',
+  find: 'fixed inset-0 z-[90] flex items-end justify-center sm:items-center',
+  replace: 'fixed inset-0 z-[90] flex items-center justify-center p-4',
+},
+{
+  name: '44 Modal 面板改为居中圆角卡片',
+  find: 'relative w-full max-w-[420px] rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl',
+  replace: 'relative nf-modal-panel w-full max-w-[420px] rounded-2xl bg-white p-5 shadow-xl',
+},
+```
+
+再加一条自有样式（`src/notify.css`）：
+
+```css
+/* Modal 面板：内容过高时内部滚动，避免小屏被截断 */
+.nf-modal-panel {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+```
+
+验证：`node tools/check-modal.js`（检查 5 类弹窗的垂直居中、左右留白、四角圆角）。

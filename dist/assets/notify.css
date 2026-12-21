@@ -142,6 +142,12 @@
   background: rgba(6, 95, 70, 0.2);
 }
 
+/* Modal 面板：内容过高时内部滚动，避免小屏被截断 */
+.nf-modal-panel {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
 /* 协议 / 关于页正文：保留换行分段 */
 .nf-doc {
   white-space: pre-wrap;

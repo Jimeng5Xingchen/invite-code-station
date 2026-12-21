@@ -156,6 +156,18 @@ export const PATCHES = [
     replace: 'F?R(F):st.push("统计"),Ce?L(await SF.filterDemoRows(Ce)):st.push("用户列表"),Ct?b(await SF.filterDemoRows(Ct)):st.push("邀请码列表"),Pn?Y(await SF.filterDemoRows(Pn)):st.push("分类列表"),An?ze(await SF.filterDemoRows(An)):st.push("活动列表"),Mn?J(await SF.filterDemoRows(Mn)):st.push("通知列表")',
   },
   {
+    // Modal 组件（bn）移动端是底部抽屉（items-end + rounded-t-2xl），
+    // 统一改成居中弹窗：上下左右都居中，四角圆角，PC 端行为不变。
+    name: '43 Modal 容器改为居中（去掉底部对齐）',
+    find: 'fixed inset-0 z-[90] flex items-end justify-center sm:items-center',
+    replace: 'fixed inset-0 z-[90] flex items-center justify-center p-4',
+  },
+  {
+    name: '44 Modal 面板改为居中圆角卡片',
+    find: 'relative w-full max-w-[420px] rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl',
+    replace: 'relative nf-modal-panel w-full max-w-[420px] rounded-2xl bg-white p-5 shadow-xl',
+  },
+  {
     name: '38 管理台移除活动码管理弹窗（入口已下线）',
     find: ',se?i.jsx(up,{activity:se,onClose:()=>oe(null),onChanged:()=>void Ie(!1)}):null',
     replace: '',
