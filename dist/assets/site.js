@@ -62,6 +62,34 @@ function exitGuest() {
 function isGuestBlockedTab(key) {
   return GUEST_TABS.indexOf(key) >= 0;
 }
+const OVERLAY_KEY = "invite_station_overlay";
+function restoreOverlay(key) {
+  try {
+    return window.localStorage.getItem(OVERLAY_KEY) === key;
+  } catch (e) {
+    return false;
+  }
+}
+function persistOverlay(key) {
+  try {
+    window.localStorage.setItem(OVERLAY_KEY, key);
+  } catch (e) {
+  }
+}
+function clearOverlay() {
+  try {
+    window.localStorage.removeItem(OVERLAY_KEY);
+  } catch (e) {
+  }
+}
+function restoreLegalPage() {
+  try {
+    const v = window.localStorage.getItem(OVERLAY_KEY) || "";
+    if (v.indexOf("legal:") === 0) return v.slice(6);
+  } catch (e) {
+  }
+  return null;
+}
 let rawJsx = null;
 let Fragment = null;
 let React = null;
@@ -145,6 +173,9 @@ const DEFAULT_SITE = {
   aboutEnabled: true,
   aboutContent: "",
   aboutContact: "",
+  // 关于本站：项目地址（站点访问地址）与友链地址列表
+  aboutUrl: "",
+  aboutLinks: [],
   // 演示模式：开启才展示内置的示例数据，默认关闭
   demoMode: false,
   // 验证码登录/注册：开启(且邮件通道可用)时在登录/注册页展示验证码入口
@@ -2065,6 +2096,8 @@ function AdminSitePanel() {
   const [saving, setSaving] = React.useState(false);
   const [wizard, setWizard] = React.useState(false);
   const [wlInput, setWlInput] = React.useState("");
+  const [linkName, setLinkName] = React.useState("");
+  const [linkUrl, setLinkUrl] = React.useState("");
   React.useEffect(() => {
     getSiteSettings().then((s) => {
       setSite(s);
@@ -2088,6 +2121,29 @@ function AdminSitePanel() {
   };
   const removeWhitelist = (item) => {
     set({ emailWhitelist: wlList.filter((x) => x !== item) });
+  };
+  const linkList = Array.isArray(site.aboutLinks) ? site.aboutLinks : [];
+  const addLink = () => {
+    const name = linkName.trim();
+    const url = linkUrl.trim();
+    if (!name) {
+      if (toast) toast("\u8BF7\u586B\u5199\u53CB\u94FE\u540D\u79F0");
+      return;
+    }
+    if (!url) {
+      if (toast) toast("\u8BF7\u586B\u5199\u53CB\u94FE\u5730\u5740");
+      return;
+    }
+    if (linkList.some((x) => String(x.url || "") === url)) {
+      if (toast) toast("\u8BE5\u53CB\u94FE\u5730\u5740\u5DF2\u5B58\u5728");
+      return;
+    }
+    set({ aboutLinks: linkList.concat([{ name, url }]) });
+    setLinkName("");
+    setLinkUrl("");
+  };
+  const removeLink = (item) => {
+    set({ aboutLinks: linkList.filter((x) => x.url !== item.url) });
   };
   const save = async () => {
     setSaving(true);
@@ -2187,7 +2243,55 @@ function AdminSitePanel() {
       placeholder: "\u90AE\u7BB1\u6216\u5FAE\u4FE1\uFF0C\u9009\u586B",
       testId: "site-about-contact"
     }
-  ))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u9690\u79C1\u534F\u8BAE\u3001\u4F7F\u7528\u987B\u77E5\u3001\u670D\u52A1\u6761\u6B3E\u7684\u6B63\u6587\u4E0E\u7248\u672C\u5728\u8FD9\u91CC\u7EF4\u62A4\u3002\u6B63\u6587\u6539\u52A8\u5E76\u4FDD\u5B58\u540E\uFF0C \u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\u91CC\u7684\u5BF9\u5E94\u534F\u8BAE\u7ACB\u5373\u663E\u793A\u65B0\u5185\u5BB9\uFF0C\u5E76\u81EA\u52A8\u8BB0\u5F55\u65B0\u7684\u66F4\u65B0\u65F6\u95F4\u4E0E\u7248\u672C\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, AGREEMENT_KEYS.map((key) => {
+  ), /* @__PURE__ */ h(
+    UI.Input,
+    {
+      label: "\u9879\u76EE\u5730\u5740",
+      value: site.aboutUrl || "",
+      onChange: (v) => set({ aboutUrl: v }),
+      placeholder: "https://example.com\uFF0C\u9009\u586B",
+      testId: "site-about-url",
+      hint: "\u672C\u7AD9\u7684\u8BBF\u95EE\u5730\u5740\uFF0C\u5C55\u793A\u5728\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\uFF0C\u65B9\u4FBF\u8BBF\u5BA2\u76F4\u63A5\u6253\u5F00"
+    }
+  )), /* @__PURE__ */ h("div", { className: "mt-4 border-t border-neutral-100 pt-4" }, /* @__PURE__ */ h("p", { className: "text-[13px] font-medium text-neutral-700" }, "\u53CB\u94FE\u5730\u5740"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u5728\u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\u5C55\u793A\u7684\u53CB\u60C5\u94FE\u63A5\uFF0C\u586B\u5199\u540D\u79F0\u4E0E\u5730\u5740\u5373\u53EF\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-2" }, /* @__PURE__ */ h(
+    UI.Input,
+    {
+      label: "\u53CB\u94FE\u540D\u79F0",
+      value: linkName,
+      onChange: setLinkName,
+      placeholder: "\u4F8B\u5982\uFF1A\u67D0\u67D0\u7684\u535A\u5BA2",
+      testId: "site-link-name"
+    }
+  ), /* @__PURE__ */ h(
+    UI.Input,
+    {
+      label: "\u53CB\u94FE\u5730\u5740",
+      value: linkUrl,
+      onChange: setLinkUrl,
+      placeholder: "https://example.com",
+      testId: "site-link-url"
+    }
+  ), /* @__PURE__ */ h(
+    UI.Button,
+    {
+      full: true,
+      variant: "secondary",
+      onClick: addLink,
+      disabled: !linkName.trim() || !linkUrl.trim(),
+      testId: "site-link-add"
+    },
+    "\u6DFB\u52A0\u53CB\u94FE"
+  )), linkList.length ? /* @__PURE__ */ h("div", { className: "mt-3 flex flex-wrap gap-2", "data-testid": "site-link-list" }, linkList.map((item) => /* @__PURE__ */ h("span", { key: item.url, className: "nf-chip" }, /* @__PURE__ */ h("span", { className: "truncate" }, item.name), /* @__PURE__ */ h(
+    "button",
+    {
+      type: "button",
+      onClick: () => removeLink(item),
+      "data-testid": `site-link-remove-${item.url}`,
+      "aria-label": `\u79FB\u9664 ${item.name}`,
+      className: "nf-chip-remove"
+    },
+    "\xD7"
+  )))) : /* @__PURE__ */ h("p", { className: "mt-3 text-[12px] text-neutral-400" }, "\u6682\u672A\u6DFB\u52A0\u53CB\u94FE"))), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[15px] font-semibold text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("p", { className: "mt-1 text-[12px] leading-relaxed text-neutral-400" }, "\u9690\u79C1\u534F\u8BAE\u3001\u4F7F\u7528\u987B\u77E5\u3001\u670D\u52A1\u6761\u6B3E\u7684\u6B63\u6587\u4E0E\u7248\u672C\u5728\u8FD9\u91CC\u7EF4\u62A4\u3002\u6B63\u6587\u6539\u52A8\u5E76\u4FDD\u5B58\u540E\uFF0C \u300C\u5173\u4E8E\u672C\u7AD9\u300D\u9875\u91CC\u7684\u5BF9\u5E94\u534F\u8BAE\u7ACB\u5373\u663E\u793A\u65B0\u5185\u5BB9\uFF0C\u5E76\u81EA\u52A8\u8BB0\u5F55\u65B0\u7684\u66F4\u65B0\u65F6\u95F4\u4E0E\u7248\u672C\u3002"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, AGREEMENT_KEYS.map((key) => {
     const item = site.agreements[key] || defaultAgreement(key);
     const patchAgreement = (patch) => set({
       agreements: {
@@ -2292,10 +2396,12 @@ function AdminSitePanel() {
     }
   ) : null);
 }
-let legalPage = null;
+let legalPage = restoreLegalPage();
 const legalListeners = [];
 function setLegalPage(key) {
   legalPage = key || null;
+  if (legalPage) persistOverlay("legal:" + legalPage);
+  else clearOverlay();
   legalListeners.slice().forEach((fn) => fn(legalPage));
 }
 function openLegalPage(key) {
@@ -2400,7 +2506,49 @@ function LegalOverlay({ page, onClose }) {
         /* @__PURE__ */ h("path", { d: "M19 12H5M12 19l-7-7 7-7" })
       )
     ), /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("p", { className: "text-[13px] font-medium tracking-wide text-emerald-800" }, page === "about" ? "ABOUT" : "LEGAL"), /* @__PURE__ */ h("h1", { className: "mt-0.5 text-[22px] font-semibold text-neutral-900" }, page === "about" ? "\u5173\u4E8E\u672C\u7AD9" : meta ? meta.label : ""))),
-    page === "about" ? /* @__PURE__ */ h("div", { className: "flex flex-col gap-3", "data-testid": "legal-about" }, /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-3" }, s.siteLogo ? /* @__PURE__ */ h("img", { src: s.siteLogo, alt: "", className: "h-11 w-11 shrink-0 rounded-xl object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-[16px] font-semibold text-white" }, (s.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("p", { className: "truncate text-[15px] font-semibold text-neutral-900" }, s.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), /* @__PURE__ */ h("p", { className: "mt-0.5 text-[12px] text-neutral-400" }, "\u5E94\u7528\u7248\u672C v15"))), s.siteIntro ? /* @__PURE__ */ h("p", { className: "mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-intro" }, s.siteIntro) : null, s.aboutContent ? /* @__PURE__ */ h("p", { className: "nf-doc mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-content" }, s.aboutContent) : null, s.aboutContact ? /* @__PURE__ */ h("p", { className: "mt-3 text-[12px] text-neutral-400", "data-testid": "legal-about-contact" }, "\u8054\u7CFB\u65B9\u5F0F\uFF1A", s.aboutContact) : null), /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[14px] font-medium text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-2" }, AGREEMENT_KEYS.map((key) => {
+    page === "about" ? /* @__PURE__ */ h("div", { className: "flex flex-col gap-3", "data-testid": "legal-about" }, /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("div", { className: "flex items-center gap-3" }, s.siteLogo ? /* @__PURE__ */ h("img", { src: s.siteLogo, alt: "", className: "h-11 w-11 shrink-0 rounded-xl object-cover" }) : /* @__PURE__ */ h("span", { className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-[16px] font-semibold text-white" }, (s.siteName || "\u7AD9").slice(0, 1).toUpperCase()), /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("p", { className: "truncate text-[15px] font-semibold text-neutral-900" }, s.siteName || "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9"), /* @__PURE__ */ h("p", { className: "mt-0.5 text-[12px] text-neutral-400" }, "\u5E94\u7528\u7248\u672C v15"))), s.siteIntro ? /* @__PURE__ */ h("p", { className: "mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-intro" }, s.siteIntro) : null, s.aboutContent ? /* @__PURE__ */ h("p", { className: "nf-doc mt-3 text-[13px] leading-relaxed text-neutral-600", "data-testid": "legal-about-content" }, s.aboutContent) : null, s.aboutContact ? /* @__PURE__ */ h("p", { className: "mt-3 text-[12px] text-neutral-400", "data-testid": "legal-about-contact" }, "\u8054\u7CFB\u65B9\u5F0F\uFF1A", s.aboutContact) : null, s.aboutUrl ? /* @__PURE__ */ h("div", { className: "mt-3", "data-testid": "legal-about-url" }, /* @__PURE__ */ h("p", { className: "text-[12px] text-neutral-400" }, "\u9879\u76EE\u5730\u5740"), /* @__PURE__ */ h(
+      "a",
+      {
+        href: s.aboutUrl,
+        target: "_blank",
+        rel: "noreferrer noopener",
+        className: "mt-1 block break-all text-[13px] font-medium text-emerald-800"
+      },
+      s.aboutUrl
+    )) : null), Array.isArray(s.aboutLinks) && s.aboutLinks.length ? /* @__PURE__ */ h(
+      "div",
+      {
+        className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm",
+        "data-testid": "legal-about-links"
+      },
+      /* @__PURE__ */ h("p", { className: "text-[14px] font-medium text-neutral-900" }, "\u53CB\u94FE\u5730\u5740"),
+      /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-2" }, s.aboutLinks.map((item2) => /* @__PURE__ */ h(
+        "a",
+        {
+          key: item2.url,
+          href: item2.url,
+          target: "_blank",
+          rel: "noreferrer noopener",
+          "data-testid": `legal-about-link-${item2.url}`,
+          className: "flex items-center justify-between gap-3 rounded-xl border border-neutral-100 bg-white px-3.5 py-3 text-left transition-colors hover:bg-neutral-50"
+        },
+        /* @__PURE__ */ h("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("span", { className: "block text-[14px] font-medium text-neutral-900" }, item2.name), /* @__PURE__ */ h("span", { className: "mt-0.5 block truncate text-[12px] text-neutral-400" }, item2.url)),
+        /* @__PURE__ */ h(
+          "svg",
+          {
+            width: "16",
+            height: "16",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "#A8A29E",
+            strokeWidth: "2",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          },
+          /* @__PURE__ */ h("path", { d: "m9 18 6-6-6-6" })
+        )
+      )))
+    ) : null, /* @__PURE__ */ h("div", { className: "rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm" }, /* @__PURE__ */ h("p", { className: "text-[14px] font-medium text-neutral-900" }, "\u534F\u8BAE\u4E0E\u987B\u77E5"), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-2" }, AGREEMENT_KEYS.map((key) => {
       const a = s.agreements[key];
       if (!a || a.enabled === false) return null;
       return /* @__PURE__ */ h(
@@ -2637,6 +2785,7 @@ export {
   UserIdBadge,
   changePassword,
   checkEmailWhitelist,
+  clearOverlay,
   completePasswordReset,
   consumeOtp,
   createUserByAdmin,
@@ -2662,10 +2811,12 @@ export {
   loginByEmailCode,
   loginByIdentifier,
   openLegalPage,
+  persistOverlay,
   persistTab,
   registerAccount,
   registerByEmailCode,
   requestPasswordReset,
+  restoreOverlay,
   restoreTab,
   saveSiteSettings,
   sendOtp,

@@ -298,6 +298,45 @@ export const PATCHES = [
     find: 'const q=ia();if(!q||!q.id){c(null);return}vc(q.id).then(re=>{re?(hs(re),c(re)):(ms(),c(null))})',
     replace: 'const q=ia();if(!q||!q.id){c(null);return}if(q.id==="guest"){c(q);return}vc(q.id).then(re=>{re?(hs(re),c(re)):(ms(),c(null))})',
   },
+  {
+    name: '49 我的页功能浮层刷新后恢复（管理台/通知中心/我的发布/用户设置）',
+    find: '),[y,k]=j.useState(!1),[R,S]=j.useState(!1),[L,V]=j.useState(!1),[b,M]=j.useState(!1),[Y,O]=j.useState(!1);',
+    replace:
+      '),[y,k]=j.useState(!1),' +
+      '[R,S]=j.useState(()=>SF.restoreOverlay("admin")),' +
+      '[L,V]=j.useState(()=>SF.restoreOverlay("notifications")),' +
+      '[b,M]=j.useState(()=>SF.restoreOverlay("settings")),' +
+      '[Y,O]=j.useState(()=>SF.restoreOverlay("mine"));',
+  },
+  {
+    name: '50 打开功能浮层时记录状态',
+    find: 'onOpenSettings:()=>M(!0),onOpenNotifications:()=>V(!0),onOpenMine:()=>O(!0),onOpenAdmin:()=>S(!0)',
+    replace:
+      'onOpenSettings:()=>{SF.persistOverlay("settings");M(!0)},' +
+      'onOpenNotifications:()=>{SF.persistOverlay("notifications");V(!0)},' +
+      'onOpenMine:()=>{SF.persistOverlay("mine");O(!0)},' +
+      'onOpenAdmin:()=>{SF.persistOverlay("admin");S(!0)}',
+  },
+  {
+    name: '51 返回时清除浮层状态（管理台）',
+    find: 'onBack:()=>S(!1)',
+    replace: 'onBack:()=>{SF.clearOverlay();S(!1)}',
+  },
+  {
+    name: '52 返回时清除浮层状态（通知中心）',
+    find: 'onBack:()=>V(!1)',
+    replace: 'onBack:()=>{SF.clearOverlay();V(!1)}',
+  },
+  {
+    name: '53 返回时清除浮层状态（我的发布）',
+    find: 'onBack:()=>O(!1)',
+    replace: 'onBack:()=>{SF.clearOverlay();O(!1)}',
+  },
+  {
+    name: '54 返回时清除浮层状态（用户设置）',
+    find: 'onBack:()=>M(!1),onLogout:()=>c(null)',
+    replace: 'onBack:()=>{SF.clearOverlay();M(!1)},onLogout:()=>{SF.clearOverlay();c(null)}',
+  },
 ];
 
 export const FN_PATCHES = [

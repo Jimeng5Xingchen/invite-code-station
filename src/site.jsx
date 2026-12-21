@@ -110,6 +110,51 @@ export function isGuestBlockedTab(key) {
 }
 
 /* ---------------------------------------------------------------------------
+ * 「我的」页功能浮层的停留状态。
+ * 管理台 / 通知中心 / 我的发布 / 用户设置都是浮层，刷新后浮层状态会丢，
+ * 于是回到「我的」页。这里把当前打开的浮层记到 localStorage，刷新后恢复到同一页。
+ * ------------------------------------------------------------------------- */
+const OVERLAY_KEY = 'invite_station_overlay';
+
+/** 刷新后是否应恢复打开某个浮层 */
+export function restoreOverlay(key) {
+  try {
+    return window.localStorage.getItem(OVERLAY_KEY) === key;
+  } catch (e) {
+    return false;
+  }
+}
+
+/** 记录当前打开的浮层 */
+export function persistOverlay(key) {
+  try {
+    window.localStorage.setItem(OVERLAY_KEY, key);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/** 关闭浮层时清除记录 */
+export function clearOverlay() {
+  try {
+    window.localStorage.removeItem(OVERLAY_KEY);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/** 恢复刷新前打开的协议页（about / privacy / usage / terms） */
+function restoreLegalPage() {
+  try {
+    const v = window.localStorage.getItem(OVERLAY_KEY) || '';
+    if (v.indexOf('legal:') === 0) return v.slice(6);
+  } catch (e) {
+    /* ignore */
+  }
+  return null;
+}
+
+/* ---------------------------------------------------------------------------
  * 0. 注入的运行期依赖
  * ------------------------------------------------------------------------- */
 let rawJsx = null;
@@ -208,6 +253,9 @@ const DEFAULT_SITE = {
   aboutEnabled: true,
   aboutContent: '',
   aboutContact: '',
+  // 关于本站：项目地址（站点访问地址）与友链地址列表
+  aboutUrl: '',
+  aboutLinks: [],
   // 演示模式：开启才展示内置的示例数据，默认关闭
   demoMode: false,
   // 验证码登录/注册：开启(且邮件通道可用)时在登录/注册页展示验证码入口
@@ -2696,6 +2744,8 @@ export function AdminSitePanel() {
   const [saving, setSaving] = React.useState(false);
   const [wizard, setWizard] = React.useState(false);
   const [wlInput, setWlInput] = React.useState('');
+  const [linkName, setLinkName] = React.useState('');
+  const [linkUrl, setLinkUrl] = React.useState('');
 
   React.useEffect(() => {
     getSiteSettings().then((s) => {
@@ -2728,6 +2778,33 @@ export function AdminSitePanel() {
 
   const removeWhitelist = (item) => {
     set({ emailWhitelist: wlList.filter((x) => x !== item) });
+  };
+
+  // 友链地址：名称 + 链接
+  const linkList = Array.isArray(site.aboutLinks) ? site.aboutLinks : [];
+
+  const addLink = () => {
+    const name = linkName.trim();
+    const url = linkUrl.trim();
+    if (!name) {
+      if (toast) toast('请填写友链名称');
+      return;
+    }
+    if (!url) {
+      if (toast) toast('请填写友链地址');
+      return;
+    }
+    if (linkList.some((x) => String(x.url || '') === url)) {
+      if (toast) toast('该友链地址已存在');
+      return;
+    }
+    set({ aboutLinks: linkList.concat([{ name, url }]) });
+    setLinkName('');
+    setLinkUrl('');
+  };
+
+  const removeLink = (item) => {
+    set({ aboutLinks: linkList.filter((x) => x.url !== item.url) });
   };
 
   const save = async () => {
@@ -2832,6 +2909,66 @@ export function AdminSitePanel() {
             placeholder="邮箱或微信，选填"
             testId="site-about-contact"
           />
+          <UI.Input
+            label="项目地址"
+            value={site.aboutUrl || ''}
+            onChange={(v) => set({ aboutUrl: v })}
+            placeholder="https://example.com，选填"
+            testId="site-about-url"
+            hint="本站的访问地址，展示在「关于本站」页，方便访客直接打开"
+          />
+        </div>
+
+        <div className="mt-4 border-t border-neutral-100 pt-4">
+          <p className="text-[13px] font-medium text-neutral-700">友链地址</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-neutral-400">
+            在「关于本站」页展示的友情链接，填写名称与地址即可。
+          </p>
+          <div className="mt-3 flex flex-col gap-2">
+            <UI.Input
+              label="友链名称"
+              value={linkName}
+              onChange={setLinkName}
+              placeholder="例如：某某的博客"
+              testId="site-link-name"
+            />
+            <UI.Input
+              label="友链地址"
+              value={linkUrl}
+              onChange={setLinkUrl}
+              placeholder="https://example.com"
+              testId="site-link-url"
+            />
+            <UI.Button
+              full
+              variant="secondary"
+              onClick={addLink}
+              disabled={!linkName.trim() || !linkUrl.trim()}
+              testId="site-link-add"
+            >
+              添加友链
+            </UI.Button>
+          </div>
+          {linkList.length ? (
+            <div className="mt-3 flex flex-wrap gap-2" data-testid="site-link-list">
+              {linkList.map((item) => (
+                <span key={item.url} className="nf-chip">
+                  <span className="truncate">{item.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeLink(item)}
+                    data-testid={`site-link-remove-${item.url}`}
+                    aria-label={`移除 ${item.name}`}
+                    className="nf-chip-remove"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-[12px] text-neutral-400">暂未添加友链</p>
+          )}
         </div>
       </div>
 
@@ -2995,11 +3132,13 @@ export function AdminSitePanel() {
  * ------------------------------------------------------------------------- */
 
 /** 当前打开的协议页（模块级状态，页面组件订阅） */
-let legalPage = null;
+let legalPage = restoreLegalPage();
 const legalListeners = [];
 
 function setLegalPage(key) {
   legalPage = key || null;
+  if (legalPage) persistOverlay('legal:' + legalPage);
+  else clearOverlay();
   legalListeners.slice().forEach((fn) => fn(legalPage));
 }
 
@@ -3152,7 +3291,62 @@ function LegalOverlay({ page, onClose }) {
                 联系方式：{s.aboutContact}
               </p>
             ) : null}
+            {s.aboutUrl ? (
+              <div className="mt-3" data-testid="legal-about-url">
+                <p className="text-[12px] text-neutral-400">项目地址</p>
+                <a
+                  href={s.aboutUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="mt-1 block break-all text-[13px] font-medium text-emerald-800"
+                >
+                  {s.aboutUrl}
+                </a>
+              </div>
+            ) : null}
           </div>
+
+          {Array.isArray(s.aboutLinks) && s.aboutLinks.length ? (
+            <div
+              className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm"
+              data-testid="legal-about-links"
+            >
+              <p className="text-[14px] font-medium text-neutral-900">友链地址</p>
+              <div className="mt-3 flex flex-col gap-2">
+                {s.aboutLinks.map((item) => (
+                  <a
+                    key={item.url}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    data-testid={`legal-about-link-${item.url}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-neutral-100 bg-white px-3.5 py-3 text-left transition-colors hover:bg-neutral-50"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-medium text-neutral-900">
+                        {item.name}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12px] text-neutral-400">
+                        {item.url}
+                      </span>
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#A8A29E"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
             <p className="text-[14px] font-medium text-neutral-900">协议与须知</p>
