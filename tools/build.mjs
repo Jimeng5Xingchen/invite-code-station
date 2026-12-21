@@ -72,8 +72,8 @@ export const RANGE_PATCHES = [
     start: 'i.jsx("nav",{className:"tabbar-safe-bottom fixed inset-x-0 bottom-0 z-50',
     end: ',q.key))})})',
     replacement:
-      'i.jsx(SF.AppBar,{tabs:Cp,active:u,onSelect:(k)=>x(k),icon:bp,' +
-      'onSearch:()=>{x("library");window.setTimeout(()=>{' +
+      'i.jsx(SF.AppBar,{tabs:Cp,active:u,onSelect:(k)=>{x(k);SF.persistTab(k)},icon:bp,' +
+      'onSearch:()=>{x("library");SF.persistTab("library");window.setTimeout(()=>{' +
       'const el=document.querySelector(\'[data-testid="library-search"]\');' +
       'if(el&&el.focus)el.focus();},80)}})',
   },
@@ -277,6 +277,11 @@ export const PATCHES = [
     name: '13 注入模块依赖',
     find: 'const _c=document.getElementById("root")',
     replace: 'NF.init({React:j,jsxRuntime:i,UI:{Tabs:or,Button:ee,Input:ct,Textarea:ar,Confirm:Pt,Stat:sa,Avatar:dp,Modal:bn},API:{listInvites:()=>yc("","","all")},FMT:{time:Lt},useToast:Et});SF.init({React:j,jsxRuntime:i,UI:{Tabs:or,Button:ee,Input:ct,Textarea:ar,Confirm:Pt,Stat:sa,Avatar:dp,Modal:bn},API:{login:Mf,register:Of,hashPassword:gc,setSession:hs,getUserById:vc,chooseImage:function(){return window.lingguang.chooseImage.apply(null,arguments)},uploadImage:function(){return window.lingguang.uploadImage.apply(null,arguments)}},FMT:{time:Lt},useToast:Et});const _c=document.getElementById("root")',
+  },
+  {
+    name: '45 标签页从本地存储恢复（刷新后停留原页面）',
+    find: '[u,x]=j.useState("library")',
+    replace: '[u,x]=j.useState(()=>SF.restoreTab())',
   },
 ];
 

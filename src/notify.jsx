@@ -800,6 +800,36 @@ function SectionTitle({ children, extra }) {
   );
 }
 
+/** 可折叠分组：标题点击展开/收起，默认展开状态由 defaultOpen 决定 */
+function CollapseGroup({ title, summary, hint, defaultOpen, children, testId }) {
+  const [open, setOpen] = React.useState(defaultOpen !== false);
+  return (
+    <div className="overflow-hidden rounded-xl border border-neutral-100" data-testid={testId}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        data-testid={testId + '-toggle'}
+        aria-expanded={open ? 'true' : 'false'}
+        className="flex w-full items-center justify-between gap-3 bg-neutral-50 px-3.5 py-3 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-neutral-700">{title}</span>
+          {summary ? (
+            <span className="mt-0.5 block truncate text-[11px] text-neutral-400">{summary}</span>
+          ) : null}
+        </span>
+        <span className={`nf-caret shrink-0 ${open ? 'nf-caret-open' : ''}`} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="flex flex-col gap-3 p-3.5">
+          {hint ? <p className="text-[12px] leading-relaxed text-neutral-400">{hint}</p> : null}
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /* ---------------- 通知中心底部的邮件订阅卡片 ---------------- */
 
 export function MailSubscriptionCard() {
@@ -967,97 +997,118 @@ export function AdminMailPanel() {
             testId="mail-enabled"
           />
 
-          <div>
-            <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-              发送通道
-            </span>
+          {/* 折叠组一：发送通道 */}
+          <CollapseGroup
+            title="发送通道"
+            summary={
+              MAIL_CHANNELS.find((c) => c.value === settings.channel)
+                ? MAIL_CHANNELS.find((c) => c.value === settings.channel).label
+                : settings.channel
+            }
+            testId="mail-group-channel"
+            defaultOpen
+          >
             <UI.Tabs
               testIdPrefix="mail-channel"
               value={settings.channel}
               onChange={(v) => set({ channel: v })}
               options={MAIL_CHANNELS}
             />
-            <p className="mt-2 text-[12px] leading-relaxed text-neutral-400">
+            <p className="text-[12px] leading-relaxed text-neutral-400">
               {settings.channel === 'queue'
                 ? '队列模式：邮件只进入发信队列，不会真正投递。适合先跑通站内通知闭环。'
                 : settings.channel === 'service'
                   ? '平台服务：通过应用的私有服务转发，需先在灵光部署对应云函数。'
                   : 'HTTP 网关：直连外部邮件 API，需确认页面 CSP 的 connect-src 允许该域名。'}
             </p>
-          </div>
+          </CollapseGroup>
 
-          <div>
-            <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-              SMTP 配置
-            </span>
-            <div className="flex flex-col gap-3">
-              <UI.Input
-                label="SMTP 主机"
-                value={settings.host}
-                onChange={(v) => set({ host: v })}
-                placeholder="smtp.example.com"
-                testId="mail-host"
-              />
-              <UI.Input
-                label="端口"
-                type="number"
-                value={String(settings.port || '')}
-                onChange={(v) => set({ port: Number(v) || 0 })}
-                placeholder="465"
-                testId="mail-port"
-              />
-              <div>
-                <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-                  加密方式
-                </span>
-                <UI.Tabs
-                  testIdPrefix="mail-secure"
-                  value={settings.secure ? 'secure' : 'plain'}
-                  onChange={(v) => set({ secure: v === 'secure' })}
-                  options={[
-                    { value: 'secure', label: 'SSL/TLS' },
-                    { value: 'plain', label: '明文' },
-                  ]}
+          {/* 折叠组二：SMTP 服务器（账号与发件人合并，主机/端口两列紧凑排布） */}
+          <CollapseGroup
+            title="SMTP 服务器"
+            summary={
+              settings.host
+                ? settings.host + ':' + (settings.port || '') + (settings.username ? ' · ' + settings.username : '')
+                : '未配置'
+            }
+            testId="mail-group-smtp"
+            defaultOpen
+          >
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <UI.Input
+                  label="SMTP 主机"
+                  value={settings.host}
+                  onChange={(v) => set({ host: v })}
+                  placeholder="smtp.example.com"
+                  testId="mail-host"
                 />
               </div>
-              <UI.Input
-                label="SMTP 账号"
-                value={settings.username}
-                onChange={(v) => set({ username: v })}
-                placeholder="no-reply@example.com"
-                testId="mail-username"
-              />
-              <UI.Input
-                label="SMTP 密码"
-                type="password"
-                value={settings.password}
-                onChange={(v) => set({ password: v })}
-                placeholder="邮箱授权码"
-                testId="mail-password"
-                hint="保存后不再回显明文，仅保存在数据库中。"
-              />
-              <UI.Input
-                label="发件人名称"
-                value={settings.fromName}
-                onChange={(v) => set({ fromName: v })}
-                placeholder="邀请码分享站"
-                testId="mail-from-name"
-              />
-              <UI.Input
-                label="发件人地址"
-                value={settings.fromAddress}
-                onChange={(v) => set({ fromAddress: v })}
-                placeholder="no-reply@example.com"
-                testId="mail-from-address"
-              />
+              <div className="w-16 shrink-0">
+                <UI.Input
+                  label="端口"
+                  type="number"
+                  value={String(settings.port || '')}
+                  onChange={(v) => set({ port: Number(v) || 0 })}
+                  placeholder="465"
+                  testId="mail-port"
+                />
+              </div>
             </div>
-          </div>
-
-          {settings.channel === 'service' ? (
             <div>
               <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-                平台服务
+                加密方式
               </span>
+              <UI.Tabs
+                testIdPrefix="mail-secure"
+                value={settings.secure ? 'secure' : 'plain'}
+                onChange={(v) => set({ secure: v === 'secure' })}
+                options={[
+                  { value: 'secure', label: 'SSL/TLS' },
+                  { value: 'plain', label: '明文' },
+                ]}
+              />
+            </div>
+            <UI.Input
+              label="SMTP 账号"
+              value={settings.username}
+              onChange={(v) => set({ username: v })}
+              placeholder="no-reply@example.com"
+              testId="mail-username"
+            />
+            <UI.Input
+              label="SMTP 密码"
+              type="password"
+              value={settings.password}
+              onChange={(v) => set({ password: v })}
+              placeholder="邮箱授权码"
+              testId="mail-password"
+              hint="保存后不再回显明文，仅保存在数据库中。"
+            />
+            <UI.Input
+              label="发件人名称"
+              value={settings.fromName}
+              onChange={(v) => set({ fromName: v })}
+              placeholder="邀请码分享站"
+              testId="mail-from-name"
+            />
+            <UI.Input
+              label="发件人地址"
+              value={settings.fromAddress}
+              onChange={(v) => set({ fromAddress: v })}
+              placeholder="no-reply@example.com"
+              testId="mail-from-address"
+            />
+          </CollapseGroup>
+
+          {/* 折叠组三：通道专属参数（按所选通道显示） */}
+          {settings.channel === 'service' ? (
+            <CollapseGroup
+              title="平台服务"
+              summary={settings.servicePath || '/api/mail/send'}
+              testId="mail-group-service"
+              defaultOpen
+            >
               <UI.Input
                 label="服务路径"
                 value={settings.servicePath}
@@ -1065,14 +1116,16 @@ export function AdminMailPanel() {
                 placeholder="/api/mail/send"
                 testId="mail-service-path"
               />
-            </div>
+            </CollapseGroup>
           ) : null}
 
           {settings.channel === 'http' ? (
-            <div>
-              <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-                HTTP 网关
-              </span>
+            <CollapseGroup
+              title="HTTP 网关"
+              summary={settings.httpEndpoint || '未配置网关地址'}
+              testId="mail-group-http"
+              defaultOpen
+            >
               <UI.Input
                 label="网关地址"
                 value={settings.httpEndpoint}
@@ -1080,23 +1133,24 @@ export function AdminMailPanel() {
                 placeholder="https://api.example.com/mail/send"
                 testId="mail-http-endpoint"
               />
-              <div className="mt-3">
-                <UI.Input
-                  label="访问令牌（选填）"
-                  type="password"
-                  value={settings.httpToken}
-                  onChange={(v) => set({ httpToken: v })}
-                  placeholder="Bearer token"
-                  testId="mail-http-token"
-                />
-              </div>
-            </div>
+              <UI.Input
+                label="访问令牌（选填）"
+                type="password"
+                value={settings.httpToken}
+                onChange={(v) => set({ httpToken: v })}
+                placeholder="Bearer token"
+                testId="mail-http-token"
+              />
+            </CollapseGroup>
           ) : null}
 
-          <div>
-            <span className="mb-1.5 block text-[13px] font-medium text-neutral-700">
-              测试发送
-            </span>
+          {/* 折叠组四：测试发送与保存 */}
+          <CollapseGroup
+            title="测试发送"
+            summary={testTo ? '收件人：' + testTo : '填写收件邮箱后可发送测试'}
+            testId="mail-group-test"
+            defaultOpen
+          >
             <UI.Input
               label="收件邮箱"
               type="email"
@@ -1105,7 +1159,7 @@ export function AdminMailPanel() {
               placeholder="your@example.com"
               testId="mail-test-to"
             />
-            <div className="mt-3 flex flex-col gap-3">
+            <div className="flex flex-col gap-3">
               <UI.Button
                 full
                 variant="secondary"
@@ -1119,7 +1173,7 @@ export function AdminMailPanel() {
                 {testing ? '发送中…' : '发送测试邮件'}
               </UI.Button>
             </div>
-          </div>
+          </CollapseGroup>
 
           <p className="text-[11px] text-neutral-400">
             存储后端：{storeKind === 'sql' ? '数据库表 app_documents' : '平台 KV / 本地存储'}

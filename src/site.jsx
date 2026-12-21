@@ -29,6 +29,35 @@ import {
 } from './notify.jsx';
 
 /* ---------------------------------------------------------------------------
+ * 当前标签页持久化：刷新后回到刷新前的页面，而不是永远回到码库首页。
+ * 主应用用 useState("library") 保存当前标签，这里提供读写 localStorage 的辅助函数，
+ * 由 build.mjs 的补丁接到初始化与 onSelect 上。
+ * ------------------------------------------------------------------------- */
+const TAB_STORAGE_KEY = 'invite_station_tab';
+const VALID_TABS = ['library', 'publish', 'activity', 'profile'];
+
+/** 读取上次停留的标签页；非法或缺失时回退到码库首页 */
+export function restoreTab() {
+  try {
+    const t = window.localStorage.getItem(TAB_STORAGE_KEY);
+    return VALID_TABS.indexOf(t) >= 0 ? t : 'library';
+  } catch (e) {
+    return 'library';
+  }
+}
+
+/** 记住当前标签页 */
+export function persistTab(tab) {
+  try {
+    if (VALID_TABS.indexOf(tab) >= 0) {
+      window.localStorage.setItem(TAB_STORAGE_KEY, tab);
+    }
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * 0. 注入的运行期依赖
  * ------------------------------------------------------------------------- */
 let rawJsx = null;
@@ -181,6 +210,9 @@ const DEMO_RECORD_IDS = [
 ];
 
 const DEMO_ID_SET = new Set(DEMO_RECORD_IDS);
+
+/** 演示用户 id（注册序号统计时，演示模式关闭需排除） */
+const DEMO_USER_IDS = DEMO_RECORD_IDS.filter((id) => id.indexOf('u-') === 0);
 
 /** 是否属于内置演示数据 */
 export function isDemoRecord(id) {
@@ -1256,6 +1288,9 @@ export function AdminOverviewPanel() {
  * 计算用户的注册序号（第几位注册的用户）。
  * users.id 是 uuid，没有顺序信息，因此按 created_at 排序计数；
  * created_at 相同则用 id 兜底，保证结果稳定。
+ *
+ * 演示模式关闭时，内置演示用户（u-admin/u-lin/u-qi）不参与统计：
+ * 真实用户从 UID 0001 开始，不会排在演示账号之后。
  */
 export async function getUserRank(userId) {
   const me = await sqlQuery(
@@ -1265,11 +1300,23 @@ export async function getUserRank(userId) {
   if (!me || !me.data || !me.data.length) return null;
   const row = me.data[0];
   const ts = Number(row.created_at) || 0;
+
+  const s = await loadSiteSettings();
+  const excludeDemo = !s.demoMode;
+  const placeholders = DEMO_USER_IDS.map(() => '?').join(',');
+  const notIn = excludeDemo && placeholders
+    ? ' AND id NOT IN (' + placeholders + ')'
+    : '';
+  const demoBinds = excludeDemo ? DEMO_USER_IDS.slice() : [];
+
   const counted = await sqlQuery(
-    'SELECT COUNT(*) AS total FROM users WHERE created_at < ? OR (created_at = ? AND id <= ?)',
-    [ts, ts, String(row.id)],
+    'SELECT COUNT(*) AS total FROM users WHERE (created_at < ? OR (created_at = ? AND id <= ?))' + notIn,
+    [ts, ts, String(row.id)].concat(demoBinds),
   );
-  const total = await sqlQuery('SELECT COUNT(*) AS total FROM users', []);
+  const total = await sqlQuery(
+    'SELECT COUNT(*) AS total FROM users WHERE 1=1' + notIn,
+    demoBinds,
+  );
   return {
     rank: counted && counted.data && counted.data[0] ? Number(counted.data[0].total) || 0 : 0,
     total: total && total.data && total.data[0] ? Number(total.data[0].total) || 0 : 0,

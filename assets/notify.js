@@ -608,6 +608,21 @@ function EmptyState({ text }) {
 function SectionTitle({ children, extra }) {
   return /* @__PURE__ */ h("div", { className: "mb-3 flex items-center justify-between gap-3" }, /* @__PURE__ */ h("h2", { className: "text-[15px] font-semibold text-neutral-900" }, children), extra);
 }
+function CollapseGroup({ title, summary, hint, defaultOpen, children, testId }) {
+  const [open, setOpen] = React.useState(defaultOpen !== false);
+  return /* @__PURE__ */ h("div", { className: "overflow-hidden rounded-xl border border-neutral-100", "data-testid": testId }, /* @__PURE__ */ h(
+    "button",
+    {
+      type: "button",
+      onClick: () => setOpen((v) => !v),
+      "data-testid": testId + "-toggle",
+      "aria-expanded": open ? "true" : "false",
+      className: "flex w-full items-center justify-between gap-3 bg-neutral-50 px-3.5 py-3 text-left"
+    },
+    /* @__PURE__ */ h("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h("span", { className: "block text-[13px] font-medium text-neutral-700" }, title), summary ? /* @__PURE__ */ h("span", { className: "mt-0.5 block truncate text-[11px] text-neutral-400" }, summary) : null),
+    /* @__PURE__ */ h("span", { className: `nf-caret shrink-0 ${open ? "nf-caret-open" : ""}`, "aria-hidden": "true" })
+  ), open ? /* @__PURE__ */ h("div", { className: "flex flex-col gap-3 p-3.5" }, hint ? /* @__PURE__ */ h("p", { className: "text-[12px] leading-relaxed text-neutral-400" }, hint) : null, children) : null);
+}
 function MailSubscriptionCard() {
   const toastCtx = useToast();
   const toast = toastCtx.show;
@@ -738,131 +753,184 @@ function AdminMailPanel() {
         onChange: (v) => set({ enabled: v }),
         testId: "mail-enabled"
       }
-    ), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "\u53D1\u9001\u901A\u9053"), /* @__PURE__ */ h(
-      UI.Tabs,
-      {
-        testIdPrefix: "mail-channel",
-        value: settings.channel,
-        onChange: (v) => set({ channel: v }),
-        options: MAIL_CHANNELS
-      }
-    ), /* @__PURE__ */ h("p", { className: "mt-2 text-[12px] leading-relaxed text-neutral-400" }, settings.channel === "queue" ? "\u961F\u5217\u6A21\u5F0F\uFF1A\u90AE\u4EF6\u53EA\u8FDB\u5165\u53D1\u4FE1\u961F\u5217\uFF0C\u4E0D\u4F1A\u771F\u6B63\u6295\u9012\u3002\u9002\u5408\u5148\u8DD1\u901A\u7AD9\u5185\u901A\u77E5\u95ED\u73AF\u3002" : settings.channel === "service" ? "\u5E73\u53F0\u670D\u52A1\uFF1A\u901A\u8FC7\u5E94\u7528\u7684\u79C1\u6709\u670D\u52A1\u8F6C\u53D1\uFF0C\u9700\u5148\u5728\u7075\u5149\u90E8\u7F72\u5BF9\u5E94\u4E91\u51FD\u6570\u3002" : "HTTP \u7F51\u5173\uFF1A\u76F4\u8FDE\u5916\u90E8\u90AE\u4EF6 API\uFF0C\u9700\u786E\u8BA4\u9875\u9762 CSP \u7684 connect-src \u5141\u8BB8\u8BE5\u57DF\u540D\u3002")), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "SMTP \u914D\u7F6E"), /* @__PURE__ */ h("div", { className: "flex flex-col gap-3" }, /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "SMTP \u4E3B\u673A",
-        value: settings.host,
-        onChange: (v) => set({ host: v }),
-        placeholder: "smtp.example.com",
-        testId: "mail-host"
-      }
     ), /* @__PURE__ */ h(
-      UI.Input,
+      CollapseGroup,
       {
-        label: "\u7AEF\u53E3",
-        type: "number",
-        value: String(settings.port || ""),
-        onChange: (v) => set({ port: Number(v) || 0 }),
-        placeholder: "465",
-        testId: "mail-port"
-      }
-    ), /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "\u52A0\u5BC6\u65B9\u5F0F"), /* @__PURE__ */ h(
-      UI.Tabs,
-      {
-        testIdPrefix: "mail-secure",
-        value: settings.secure ? "secure" : "plain",
-        onChange: (v) => set({ secure: v === "secure" }),
-        options: [
-          { value: "secure", label: "SSL/TLS" },
-          { value: "plain", label: "\u660E\u6587" }
-        ]
-      }
-    )), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "SMTP \u8D26\u53F7",
-        value: settings.username,
-        onChange: (v) => set({ username: v }),
-        placeholder: "no-reply@example.com",
-        testId: "mail-username"
-      }
-    ), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "SMTP \u5BC6\u7801",
-        type: "password",
-        value: settings.password,
-        onChange: (v) => set({ password: v }),
-        placeholder: "\u90AE\u7BB1\u6388\u6743\u7801",
-        testId: "mail-password",
-        hint: "\u4FDD\u5B58\u540E\u4E0D\u518D\u56DE\u663E\u660E\u6587\uFF0C\u4EC5\u4FDD\u5B58\u5728\u6570\u636E\u5E93\u4E2D\u3002"
-      }
-    ), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u53D1\u4EF6\u4EBA\u540D\u79F0",
-        value: settings.fromName,
-        onChange: (v) => set({ fromName: v }),
-        placeholder: "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9",
-        testId: "mail-from-name"
-      }
-    ), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u53D1\u4EF6\u4EBA\u5730\u5740",
-        value: settings.fromAddress,
-        onChange: (v) => set({ fromAddress: v }),
-        placeholder: "no-reply@example.com",
-        testId: "mail-from-address"
-      }
-    ))), settings.channel === "service" ? /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "\u5E73\u53F0\u670D\u52A1"), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u670D\u52A1\u8DEF\u5F84",
-        value: settings.servicePath,
-        onChange: (v) => set({ servicePath: v }),
-        placeholder: "/api/mail/send",
-        testId: "mail-service-path"
-      }
-    )) : null, settings.channel === "http" ? /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "HTTP \u7F51\u5173"), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u7F51\u5173\u5730\u5740",
-        value: settings.httpEndpoint,
-        onChange: (v) => set({ httpEndpoint: v }),
-        placeholder: "https://api.example.com/mail/send",
-        testId: "mail-http-endpoint"
-      }
-    ), /* @__PURE__ */ h("div", { className: "mt-3" }, /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u8BBF\u95EE\u4EE4\u724C\uFF08\u9009\u586B\uFF09",
-        type: "password",
-        value: settings.httpToken,
-        onChange: (v) => set({ httpToken: v }),
-        placeholder: "Bearer token",
-        testId: "mail-http-token"
-      }
-    ))) : null, /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "\u6D4B\u8BD5\u53D1\u9001"), /* @__PURE__ */ h(
-      UI.Input,
-      {
-        label: "\u6536\u4EF6\u90AE\u7BB1",
-        type: "email",
-        value: testTo,
-        onChange: setTestTo,
-        placeholder: "your@example.com",
-        testId: "mail-test-to"
-      }
-    ), /* @__PURE__ */ h("div", { className: "mt-3 flex flex-col gap-3" }, /* @__PURE__ */ h(
-      UI.Button,
-      {
-        full: true,
-        variant: "secondary",
-        onClick: save,
-        disabled: saving,
-        testId: "mail-save"
+        title: "\u53D1\u9001\u901A\u9053",
+        summary: MAIL_CHANNELS.find((c) => c.value === settings.channel) ? MAIL_CHANNELS.find((c) => c.value === settings.channel).label : settings.channel,
+        testId: "mail-group-channel",
+        defaultOpen: true
       },
-      saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u914D\u7F6E"
-    ), /* @__PURE__ */ h(UI.Button, { full: true, onClick: test, disabled: testing, testId: "mail-test" }, testing ? "\u53D1\u9001\u4E2D\u2026" : "\u53D1\u9001\u6D4B\u8BD5\u90AE\u4EF6"))), /* @__PURE__ */ h("p", { className: "text-[11px] text-neutral-400" }, "\u5B58\u50A8\u540E\u7AEF\uFF1A", storeKind === "sql" ? "\u6570\u636E\u5E93\u8868 app_documents" : "\u5E73\u53F0 KV / \u672C\u5730\u5B58\u50A8"))
+      /* @__PURE__ */ h(
+        UI.Tabs,
+        {
+          testIdPrefix: "mail-channel",
+          value: settings.channel,
+          onChange: (v) => set({ channel: v }),
+          options: MAIL_CHANNELS
+        }
+      ),
+      /* @__PURE__ */ h("p", { className: "text-[12px] leading-relaxed text-neutral-400" }, settings.channel === "queue" ? "\u961F\u5217\u6A21\u5F0F\uFF1A\u90AE\u4EF6\u53EA\u8FDB\u5165\u53D1\u4FE1\u961F\u5217\uFF0C\u4E0D\u4F1A\u771F\u6B63\u6295\u9012\u3002\u9002\u5408\u5148\u8DD1\u901A\u7AD9\u5185\u901A\u77E5\u95ED\u73AF\u3002" : settings.channel === "service" ? "\u5E73\u53F0\u670D\u52A1\uFF1A\u901A\u8FC7\u5E94\u7528\u7684\u79C1\u6709\u670D\u52A1\u8F6C\u53D1\uFF0C\u9700\u5148\u5728\u7075\u5149\u90E8\u7F72\u5BF9\u5E94\u4E91\u51FD\u6570\u3002" : "HTTP \u7F51\u5173\uFF1A\u76F4\u8FDE\u5916\u90E8\u90AE\u4EF6 API\uFF0C\u9700\u786E\u8BA4\u9875\u9762 CSP \u7684 connect-src \u5141\u8BB8\u8BE5\u57DF\u540D\u3002")
+    ), /* @__PURE__ */ h(
+      CollapseGroup,
+      {
+        title: "SMTP \u670D\u52A1\u5668",
+        summary: settings.host ? settings.host + ":" + (settings.port || "") + (settings.username ? " \xB7 " + settings.username : "") : "\u672A\u914D\u7F6E",
+        testId: "mail-group-smtp",
+        defaultOpen: true
+      },
+      /* @__PURE__ */ h("div", { className: "flex items-end gap-3" }, /* @__PURE__ */ h("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "SMTP \u4E3B\u673A",
+          value: settings.host,
+          onChange: (v) => set({ host: v }),
+          placeholder: "smtp.example.com",
+          testId: "mail-host"
+        }
+      )), /* @__PURE__ */ h("div", { className: "w-16 shrink-0" }, /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u7AEF\u53E3",
+          type: "number",
+          value: String(settings.port || ""),
+          onChange: (v) => set({ port: Number(v) || 0 }),
+          placeholder: "465",
+          testId: "mail-port"
+        }
+      ))),
+      /* @__PURE__ */ h("div", null, /* @__PURE__ */ h("span", { className: "mb-1.5 block text-[13px] font-medium text-neutral-700" }, "\u52A0\u5BC6\u65B9\u5F0F"), /* @__PURE__ */ h(
+        UI.Tabs,
+        {
+          testIdPrefix: "mail-secure",
+          value: settings.secure ? "secure" : "plain",
+          onChange: (v) => set({ secure: v === "secure" }),
+          options: [
+            { value: "secure", label: "SSL/TLS" },
+            { value: "plain", label: "\u660E\u6587" }
+          ]
+        }
+      )),
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "SMTP \u8D26\u53F7",
+          value: settings.username,
+          onChange: (v) => set({ username: v }),
+          placeholder: "no-reply@example.com",
+          testId: "mail-username"
+        }
+      ),
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "SMTP \u5BC6\u7801",
+          type: "password",
+          value: settings.password,
+          onChange: (v) => set({ password: v }),
+          placeholder: "\u90AE\u7BB1\u6388\u6743\u7801",
+          testId: "mail-password",
+          hint: "\u4FDD\u5B58\u540E\u4E0D\u518D\u56DE\u663E\u660E\u6587\uFF0C\u4EC5\u4FDD\u5B58\u5728\u6570\u636E\u5E93\u4E2D\u3002"
+        }
+      ),
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u53D1\u4EF6\u4EBA\u540D\u79F0",
+          value: settings.fromName,
+          onChange: (v) => set({ fromName: v }),
+          placeholder: "\u9080\u8BF7\u7801\u5206\u4EAB\u7AD9",
+          testId: "mail-from-name"
+        }
+      ),
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u53D1\u4EF6\u4EBA\u5730\u5740",
+          value: settings.fromAddress,
+          onChange: (v) => set({ fromAddress: v }),
+          placeholder: "no-reply@example.com",
+          testId: "mail-from-address"
+        }
+      )
+    ), settings.channel === "service" ? /* @__PURE__ */ h(
+      CollapseGroup,
+      {
+        title: "\u5E73\u53F0\u670D\u52A1",
+        summary: settings.servicePath || "/api/mail/send",
+        testId: "mail-group-service",
+        defaultOpen: true
+      },
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u670D\u52A1\u8DEF\u5F84",
+          value: settings.servicePath,
+          onChange: (v) => set({ servicePath: v }),
+          placeholder: "/api/mail/send",
+          testId: "mail-service-path"
+        }
+      )
+    ) : null, settings.channel === "http" ? /* @__PURE__ */ h(
+      CollapseGroup,
+      {
+        title: "HTTP \u7F51\u5173",
+        summary: settings.httpEndpoint || "\u672A\u914D\u7F6E\u7F51\u5173\u5730\u5740",
+        testId: "mail-group-http",
+        defaultOpen: true
+      },
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u7F51\u5173\u5730\u5740",
+          value: settings.httpEndpoint,
+          onChange: (v) => set({ httpEndpoint: v }),
+          placeholder: "https://api.example.com/mail/send",
+          testId: "mail-http-endpoint"
+        }
+      ),
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u8BBF\u95EE\u4EE4\u724C\uFF08\u9009\u586B\uFF09",
+          type: "password",
+          value: settings.httpToken,
+          onChange: (v) => set({ httpToken: v }),
+          placeholder: "Bearer token",
+          testId: "mail-http-token"
+        }
+      )
+    ) : null, /* @__PURE__ */ h(
+      CollapseGroup,
+      {
+        title: "\u6D4B\u8BD5\u53D1\u9001",
+        summary: testTo ? "\u6536\u4EF6\u4EBA\uFF1A" + testTo : "\u586B\u5199\u6536\u4EF6\u90AE\u7BB1\u540E\u53EF\u53D1\u9001\u6D4B\u8BD5",
+        testId: "mail-group-test",
+        defaultOpen: true
+      },
+      /* @__PURE__ */ h(
+        UI.Input,
+        {
+          label: "\u6536\u4EF6\u90AE\u7BB1",
+          type: "email",
+          value: testTo,
+          onChange: setTestTo,
+          placeholder: "your@example.com",
+          testId: "mail-test-to"
+        }
+      ),
+      /* @__PURE__ */ h("div", { className: "flex flex-col gap-3" }, /* @__PURE__ */ h(
+        UI.Button,
+        {
+          full: true,
+          variant: "secondary",
+          onClick: save,
+          disabled: saving,
+          testId: "mail-save"
+        },
+        saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u914D\u7F6E"
+      ), /* @__PURE__ */ h(UI.Button, { full: true, onClick: test, disabled: testing, testId: "mail-test" }, testing ? "\u53D1\u9001\u4E2D\u2026" : "\u53D1\u9001\u6D4B\u8BD5\u90AE\u4EF6"))
+    ), /* @__PURE__ */ h("p", { className: "text-[11px] text-neutral-400" }, "\u5B58\u50A8\u540E\u7AEF\uFF1A", storeKind === "sql" ? "\u6570\u636E\u5E93\u8868 app_documents" : "\u5E73\u53F0 KV / \u672C\u5730\u5B58\u50A8"))
   ), /* @__PURE__ */ h(
     "div",
     {

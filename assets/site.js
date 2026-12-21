@@ -9,6 +9,24 @@ import {
   sqlExec,
   sqlQuery
 } from "./notify.js";
+const TAB_STORAGE_KEY = "invite_station_tab";
+const VALID_TABS = ["library", "publish", "activity", "profile"];
+function restoreTab() {
+  try {
+    const t = window.localStorage.getItem(TAB_STORAGE_KEY);
+    return VALID_TABS.indexOf(t) >= 0 ? t : "library";
+  } catch (e) {
+    return "library";
+  }
+}
+function persistTab(tab) {
+  try {
+    if (VALID_TABS.indexOf(tab) >= 0) {
+      window.localStorage.setItem(TAB_STORAGE_KEY, tab);
+    }
+  } catch (e) {
+  }
+}
 let rawJsx = null;
 let Fragment = null;
 let React = null;
@@ -141,6 +159,7 @@ const DEMO_RECORD_IDS = [
   "nt-2"
 ];
 const DEMO_ID_SET = new Set(DEMO_RECORD_IDS);
+const DEMO_USER_IDS = DEMO_RECORD_IDS.filter((id) => id.indexOf("u-") === 0);
 function isDemoRecord(id) {
   const key = String(id || "");
   if (DEMO_ID_SET.has(key)) return true;
@@ -947,11 +966,19 @@ async function getUserRank(userId) {
   if (!me || !me.data || !me.data.length) return null;
   const row = me.data[0];
   const ts = Number(row.created_at) || 0;
+  const s = await loadSiteSettings();
+  const excludeDemo = !s.demoMode;
+  const placeholders = DEMO_USER_IDS.map(() => "?").join(",");
+  const notIn = excludeDemo && placeholders ? " AND id NOT IN (" + placeholders + ")" : "";
+  const demoBinds = excludeDemo ? DEMO_USER_IDS.slice() : [];
   const counted = await sqlQuery(
-    "SELECT COUNT(*) AS total FROM users WHERE created_at < ? OR (created_at = ? AND id <= ?)",
-    [ts, ts, String(row.id)]
+    "SELECT COUNT(*) AS total FROM users WHERE (created_at < ? OR (created_at = ? AND id <= ?))" + notIn,
+    [ts, ts, String(row.id)].concat(demoBinds)
   );
-  const total = await sqlQuery("SELECT COUNT(*) AS total FROM users", []);
+  const total = await sqlQuery(
+    "SELECT COUNT(*) AS total FROM users WHERE 1=1" + notIn,
+    demoBinds
+  );
   return {
     rank: counted && counted.data && counted.data[0] ? Number(counted.data[0].total) || 0 : 0,
     total: total && total.data && total.data[0] ? Number(total.data[0].total) || 0 : 0
@@ -2506,9 +2533,11 @@ export {
   loginByEmailCode,
   loginByIdentifier,
   openLegalPage,
+  persistTab,
   registerAccount,
   registerByEmailCode,
   requestPasswordReset,
+  restoreTab,
   saveSiteSettings,
   sendOtp,
   setBanned,
